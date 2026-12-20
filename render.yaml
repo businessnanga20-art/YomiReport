@@ -1,0 +1,35 @@
+# Render Blueprint — moteur YomiReport (services/engine), hébergé à Francfort.
+# Render → New → Blueprint → choisir ce dépôt : le service est créé avec ces réglages.
+# Les valeurs secrètes (sync: false) sont demandées par Render à la création :
+# les copier depuis le fichier local reglages-production.local (partie B).
+services:
+  - type: web
+    name: yomireport-engine
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    rootDir: services/engine
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: ./start-all.sh
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEFAULT_PHONE_REGION
+        value: GN
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: ANTHROPIC_MODEL
+        value: claude-sonnet-5-5
+      - key: SUPABASE_URL
+        value: https://mddbhfitloaesyrmldzm.supabase.co
+      - key: ENGINE_SECRET
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
