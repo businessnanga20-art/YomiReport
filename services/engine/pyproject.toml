@@ -1,0 +1,17 @@
+[project]
+name = "yomireport-engine"
+version = "0.1.0"
+description = "Moteur d'audit, de nettoyage et d'analyse de données de YomiReport"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

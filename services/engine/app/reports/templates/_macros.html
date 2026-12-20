@@ -1,0 +1,222 @@
+{% macro head(doc, css) %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.title }} — {{ doc.organization }}</title>
+<style>
+:root { --brand: {{ doc.brand }}; --brand-light: {{ doc.brand_light }}; --brand-soft: {{ doc.brand_soft }}; }
+{{ css }}
+</style>
+</head>
+{% endmacro %}
+
+{% macro cover(doc, kicker) %}
+<div class="cover">
+  <div class="cover-band">
+    <div class="cover-org">
+      {% if doc.logo_data_uri %}<img src="{{ doc.logo_data_uri }}" alt="Logo de {{ doc.organization }}">{% endif %}
+      {{ doc.organization }}
+    </div>
+    <div class="bars" aria-hidden="true">
+      <span style="height:22mm"></span><span style="height:36mm"></span><span style="height:28mm"></span><span style="height:50mm"></span><span style="height:68mm"></span>
+    </div>
+  </div>
+  <div class="cover-title">
+    <div class="cover-kicker">{{ kicker }}</div>
+    <h1>{{ doc.title }}</h1>
+    {% if doc.subtitle %}<div class="subtitle">{{ doc.subtitle }}</div>{% endif %}
+  </div>
+  <div class="cover-meta">
+    <table>
+      <tr>
+        <td><div class="label">Période</div><div class="value">{{ doc.period_label or "Toutes les données" }}</div></td>
+        <td><div class="label">Source</div><div class="value">{{ doc.dataset_name or "—" }}{% if doc.version_number %} · v{{ doc.version_number }}{% endif %}</div></td>
+        <td><div class="label">Date du rapport</div><div class="value">{{ doc.generated_label }}</div></td>
+      </tr>
+    </table>
+  </div>
+</div>
+<div class="running" data-org="{{ doc.organization }}" data-title="{{ doc.title }}" data-period="{{ doc.period_label or '' }}"></div>
+{% endmacro %}
+
+{% macro toc(entries) %}
+<nav class="toc">
+  <h2>Sommaire</h2>
+  <ol>
+  {% for e in entries %}
+    <li class="{{ 'sub' if e.sub else '' }}"><a href="#{{ e.id }}">{{ e.label }}</a></li>
+  {% endfor %}
+  </ol>
+</nav>
+{% endmacro %}
+
+{% macro commentary(doc) %}
+<div class="summary-box">{{ doc.commentary.summary or "Synthèse non renseignée." }}</div>
+<div class="columns-2">
+  <div class="points good">
+    <h4>Points forts</h4>
+    {% if doc.commentary.strengths %}
+    <ul>{% for s in doc.commentary.strengths %}<li>{{ s }}</li>{% endfor %}</ul>
+    {% else %}<p class="empty">Aucun point fort particulier relevé.</p>{% endif %}
+  </div>
+  <div class="points warn">
+    <h4>Points d'attention</h4>
+    {% if doc.commentary.attention %}
+    <ul>{% for s in doc.commentary.attention %}<li>{{ s }}</li>{% endfor %}</ul>
+    {% else %}<p class="empty">Aucun point d'attention relevé.</p>{% endif %}
+  </div>
+</div>
+<p class="source-note">
+  {% if doc.commentary.source == "ia" %}Commentaire rédigé avec l'aide de l'IA à partir des résultats agrégés, puis relu.
+  {% elif doc.commentary.source == "utilisateur" %}Commentaire rédigé par l'équipe.
+  {% else %}Synthèse générée automatiquement à partir des résultats.{% endif %}
+</p>
+{% endmacro %}
+
+{% macro kpi_cards(kpis) %}
+<div class="kpis">
+{% for k in kpis %}
+  <div class="kpi">
+    <div class="name">{{ k.name }}</div>
+    {% if k.error %}
+      <div class="value">—</div>
+      <div class="error">{{ k.error }}</div>
+    {% else %}
+      <div class="value">{{ k.value_text }}</div>
+      <div class="meta">
+        {% if k.pct_text %}<span class="{{ 'trend-up' if k.pct > 0 else ('trend-down' if k.pct < 0 else '') }}">{{ k.pct_text }}</span> vs période précédente{% if k.previous_text %} ({{ k.previous_text }}){% endif %}<br>{% endif %}
+        {% if k.target_text %}Cible : {{ k.target_text }} {% endif %}
+        {% if k.status %}<span class="status status-{{ k.status }}">{{ {"vert": "Objectif atteint", "orange": "À surveiller", "rouge": "En retard"}[k.status] }}</span>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro data_table(headers, rows, total) %}
+{% if rows %}
+<table class="data">
+  <thead><tr>{% for h in headers %}<th class="{{ 'num' if not loop.first else '' }}">{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>{% for c in r %}<td class="{{ 'num' if not loop.first else '' }}">{{ c }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if total > rows|length %}<p class="small muted">{{ rows|length }} premières lignes sur {{ total|num }}.</p>{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro analysis(s) %}
+<div class="analysis" id="{{ s.id }}">
+  <div class="analysis-head">
+    <h3>{{ s.title }}</h3>
+    {% if s.source %}<p class="small muted">Source : {{ s.source }}</p>{% endif %}
+  </div>
+  {% if s.error %}
+    <div class="error-box">Cette analyse n'a pas pu être calculée : {{ s.error }}</div>
+  {% else %}
+    {% if s.summary %}<p>{{ s.summary }}</p>{% endif %}
+    {% if s.kpi_text %}<div class="big">{{ s.kpi_text }}</div>{% endif %}
+    {% if s.chart_svg %}<div class="chart">{{ s.chart_svg|svg }}</div>{% endif %}
+    {% if not s.kpi_text %}{{ data_table(s.headers, s.rows, s.total_rows) }}{% endif %}
+    {% if s.warnings %}<p class="small muted">{{ s.warnings|join(" ") }}</p>{% endif %}
+  {% endif %}
+  {% if s.note %}<div class="note">{{ s.note }}</div>{% endif %}
+  {% if s.method %}<div class="method">{% for m in s.method %}<span>{{ m }}</span>{% endfor %}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro comparisons(kpis) %}
+<table class="data">
+  <thead><tr><th>Indicateur</th><th class="num">Période précédente (A)</th><th class="num">Période analysée (B)</th><th class="num">Évolution</th></tr></thead>
+  <tbody>
+  {% for k in kpis %}
+    <tr>
+      <td>{{ k.name }}</td>
+      <td class="num">{{ k.previous_text or "—" }}</td>
+      <td class="num">{{ k.value_text }}</td>
+      <td class="num"><span class="{{ 'trend-up' if (k.pct or 0) > 0 else ('trend-down' if (k.pct or 0) < 0 else '') }}">{{ k.pct_text or "—" }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro quality_overview(q) %}
+<div class="quality-top">
+  <div class="gauge">{{ q.gauge_svg|svg }}<div class="small muted">Audit du {{ q.audit_date }}</div></div>
+  <div class="dims">
+  {% for label, v in q.dimensions %}
+    <div class="dim">
+      <div class="row"><span>{{ label }}</span><span class="num">{{ (v|round|int) if v is not none else "—" }}</span></div>
+      <div class="bar"><span style="width: {{ v or 0 }}%"></span></div>
+    </div>
+  {% endfor %}
+  </div>
+</div>
+<div class="counters">
+  {% for s in ["bloquante", "importante", "mineure"] %}
+  <div class="counter {{ s }}">
+    <div class="lbl">{{ SEVERITY_LABELS[s] }}s</div>
+    <div class="n">{{ q.open_by_severity[s] }}</div>
+    <div class="small muted">restantes sur {{ q.by_severity[s] }} détectées</div>
+  </div>
+  {% endfor %}
+</div>
+{% if q.sampling_note %}<p class="small muted">{{ q.sampling_note }}</p>{% endif %}
+{% endmacro %}
+
+{% macro families(q) %}
+{% if q.by_family %}
+<table class="data">
+  <thead><tr><th>Famille</th><th class="num">Bloquantes</th><th class="num">Importantes</th><th class="num">Mineures</th><th class="num">Restantes</th><th class="num">Lignes concernées</th></tr></thead>
+  <tbody>
+  {% for f in q.by_family %}
+    <tr><td>{{ f.label }}</td><td class="num">{{ f.bloquante }}</td><td class="num">{{ f.importante }}</td><td class="num">{{ f.mineure }}</td><td class="num">{{ f.open }}</td><td class="num">{{ f.rows|num }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">Aucune anomalie détectée : bravo.</p>{% endif %}
+{% endmacro %}
+
+{% macro corrections(q, limit=40) %}
+{% if q.corrections %}
+<table class="data">
+  <thead><tr><th>#</th><th>Correction appliquée</th><th class="num">Lignes</th><th class="num">Date</th></tr></thead>
+  <tbody>
+  {% for c in q.corrections[:limit] %}
+    <tr><td>{{ loop.index }}</td><td>{{ c.description }}</td><td class="num">{{ c.rows|num if c.rows is not none else "—" }}</td><td class="num">{{ c.date }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if q.corrections|length > limit %}<p class="small muted">{{ limit }} premières corrections sur {{ q.corrections|length }}.</p>{% endif %}
+{% else %}<p class="empty">Aucune correction n'a encore été appliquée à ce jeu de données.</p>{% endif %}
+{% endmacro %}
+
+{% macro remaining(q, limit=40) %}
+{% if q.remaining %}
+<table class="data">
+  <thead><tr><th>Gravité</th><th>Anomalie</th><th>Colonnes</th><th class="num">Lignes</th><th>Action recommandée</th></tr></thead>
+  <tbody>
+  {% for a in q.remaining[:limit] %}
+    <tr><td><span class="sev sev-{{ a.severity }}">{{ a.severity_label }}</span></td><td>{{ a.title }}<div class="small muted">{{ a.family }} · {{ a.code }}</div></td><td>{{ a.columns or "—" }}</td><td class="num">{{ a.rows|num }}</td><td>{{ a.action }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if q.remaining|length > limit %}<p class="small muted">{{ limit }} premières anomalies restantes sur {{ q.remaining|length }}.</p>{% endif %}
+{% else %}<p class="empty">Toutes les anomalies détectées ont été traitées.</p>{% endif %}
+{% endmacro %}
+
+{% macro dictionary(entries) %}
+<table class="data">
+  <thead><tr><th>Colonne</th><th>Type</th><th>Rôle</th><th class="num">Manquants</th><th class="num">Valeurs distinctes</th></tr></thead>
+  <tbody>
+  {% for d in entries %}
+    <tr><td>{{ d.name }}{% if d.sensitive %} <span class="sev sev-importante">Personnelle</span>{% endif %}</td><td>{{ d.type }}</td><td>{{ d.role }}</td><td class="num">{{ d.missing }}</td><td class="num">{{ d.distinct|num if d.distinct is not none else "—" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}

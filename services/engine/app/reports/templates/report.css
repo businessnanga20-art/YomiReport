@@ -1,0 +1,204 @@
+/* YomiReport — gabarit PDF (WeasyPrint). La couleur de l'organisation est injectée via --brand. */
+
+@page {
+  size: A4;
+  margin: 22mm 16mm 20mm 16mm;
+  @top-left {
+    content: string(org) " · " string(doctitle);
+    font-size: 8pt;
+    color: #5B6475;
+    vertical-align: bottom;
+    padding-bottom: 4mm;
+  }
+  @top-right {
+    content: string(period);
+    font-size: 8pt;
+    color: #5B6475;
+    vertical-align: bottom;
+    padding-bottom: 4mm;
+  }
+  @bottom-left {
+    content: "Généré avec YomiReport";
+    font-size: 7.5pt;
+    color: #8C96AA;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " / " counter(pages);
+    font-size: 8pt;
+    color: #5B6475;
+  }
+}
+
+@page cover {
+  margin: 0;
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+* { box-sizing: border-box; }
+
+html {
+  font-family: "Inter", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  font-size: 9.6pt;
+  line-height: 1.5;
+  color: #0E1220;
+}
+
+body { margin: 0; }
+
+h1, h2, h3, h4 { font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+h2 {
+  font-size: 17pt;
+  margin: 0 0 4mm;
+  padding-bottom: 2.5mm;
+  border-bottom: 2px solid var(--brand);
+  bookmark-level: 1;
+  break-after: avoid;
+}
+h3 { font-size: 11.5pt; margin: 6mm 0 2.5mm; bookmark-level: 2; break-after: avoid; }
+p { margin: 0 0 2.5mm; }
+
+.num, td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.muted { color: #5B6475; }
+.small { font-size: 8.4pt; }
+.running { string-set: org attr(data-org), doctitle attr(data-title), period attr(data-period); height: 0; }
+
+/* ------------------------------------------------------------------ couverture */
+.cover {
+  page: cover;
+  height: 297mm;
+  width: 210mm;
+  position: relative;
+  break-after: page;
+  background: #FFFFFF;
+}
+.cover-band {
+  position: absolute; left: 0; top: 0; width: 210mm; height: 118mm;
+  background: var(--brand);
+}
+.cover-band .bars { position: absolute; right: 18mm; bottom: 0; }
+.cover-band .bars span {
+  display: inline-block; width: 7mm; margin-left: 2.2mm; background: rgba(255, 255, 255, 0.18);
+  border-radius: 1.5mm 1.5mm 0 0; vertical-align: bottom;
+}
+.cover-org {
+  position: absolute; left: 20mm; top: 20mm; color: #FFFFFF; font-size: 12pt; font-weight: 600;
+}
+.cover-org img {
+  height: 16mm; max-width: 60mm; object-fit: contain; background: #FFFFFF; border-radius: 2mm;
+  padding: 2mm; display: block; margin-bottom: 4mm;
+}
+.cover-title { position: absolute; left: 20mm; right: 20mm; top: 132mm; }
+.cover-kicker {
+  text-transform: uppercase; letter-spacing: 0.14em; font-size: 8.5pt; font-weight: 600; color: var(--brand);
+}
+.cover-title h1 { font-size: 30pt; line-height: 1.12; margin: 4mm 0 4mm; }
+.cover-title .subtitle { font-size: 13pt; color: #5B6475; }
+.cover-meta {
+  position: absolute; left: 20mm; right: 20mm; bottom: 24mm;
+  border-top: 1px solid #E3E7EF; padding-top: 6mm;
+}
+.cover-meta table { width: 100%; border-collapse: collapse; }
+.cover-meta td { padding: 1.5mm 0; vertical-align: top; width: 33%; }
+.cover-meta .label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.1em; color: #8C96AA; }
+.cover-meta .value { font-size: 10.5pt; font-weight: 600; }
+
+/* ------------------------------------------------------------------ sommaire */
+.toc { break-after: page; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { border-bottom: 1px dotted #E3E7EF; }
+.toc a {
+  display: block; padding: 2.4mm 0; color: #0E1220; text-decoration: none; font-size: 10.5pt;
+}
+.toc a::after { content: target-counter(attr(href), page); float: right; color: #5B6475; font-variant-numeric: tabular-nums; }
+.toc li.sub a { padding-left: 7mm; font-size: 9.4pt; color: #5B6475; }
+
+section.chapter { break-before: page; }
+section.chapter:first-of-type { break-before: auto; }
+
+/* ------------------------------------------------------------------ résumé */
+.summary-box {
+  background: var(--brand-light); border-left: 3px solid var(--brand); border-radius: 0 3mm 3mm 0;
+  padding: 5mm 6mm; font-size: 10.5pt; line-height: 1.6; margin-bottom: 5mm;
+}
+.columns-2 { display: table; width: 100%; border-spacing: 0; table-layout: fixed; }
+.columns-2 > div { display: table-cell; width: 50%; vertical-align: top; }
+.columns-2 > div + div { border-left: 5mm solid transparent; }
+.points { border: 1px solid #E3E7EF; border-radius: 3mm; padding: 4mm 5mm; }
+.points h4 { font-size: 9.5pt; margin-bottom: 2mm; }
+.points ul { margin: 0; padding-left: 4.5mm; }
+.points li { margin-bottom: 1.6mm; }
+.points.good h4 { color: #059669; }
+.points.warn h4 { color: #D97706; }
+.source-note { margin-top: 3mm; font-size: 8pt; color: #8C96AA; }
+
+/* ------------------------------------------------------------------ indicateurs */
+.kpis { font-size: 0; }
+.kpi {
+  display: inline-block; vertical-align: top; width: 32%; margin: 0 2% 4mm 0; font-size: 9.6pt;
+  border: 1px solid #E3E7EF; border-radius: 3mm; padding: 4mm;
+  break-inside: avoid; background: #FFFFFF; position: relative;
+}
+.kpi::before { content: ""; position: absolute; left: 0; top: 4mm; bottom: 4mm; width: 2px; background: var(--brand); }
+.kpi .name { font-size: 8.4pt; color: #5B6475; min-height: 8mm; }
+.kpi .value { font-size: 17pt; font-weight: 700; margin: 1mm 0; font-variant-numeric: tabular-nums; }
+.kpi .meta { font-size: 8pt; color: #5B6475; }
+.trend-up { color: #059669; font-weight: 600; }
+.trend-down { color: #DC2626; font-weight: 600; }
+.status { display: inline-block; padding: 0.4mm 2mm; border-radius: 4mm; font-size: 7.5pt; font-weight: 600; }
+.status-vert { background: #ECFDF5; color: #047857; }
+.status-orange { background: #FFFBEB; color: #B45309; }
+.status-rouge { background: #FEF2F2; color: #B91C1C; }
+.kpi .error, .error-box { color: #B91C1C; font-size: 8.4pt; }
+.error-box { border: 1px solid #FECACA; background: #FEF2F2; border-radius: 2mm; padding: 3mm 4mm; }
+
+/* ------------------------------------------------------------------ analyses */
+.analysis { break-inside: auto; margin-bottom: 8mm; }
+.analysis-head { break-after: avoid; }
+.analysis .big { font-size: 22pt; font-weight: 700; color: var(--brand); margin: 2mm 0 3mm; font-variant-numeric: tabular-nums; }
+.chart { margin: 3mm 0 4mm; break-inside: avoid; text-align: center; }
+.chart svg { max-width: 100%; height: auto; }
+.note {
+  border-left: 3px solid var(--brand-soft); padding: 2mm 4mm; margin: 3mm 0; color: #0E1220; background: #F7F8FB;
+}
+.method { font-size: 7.8pt; color: #8C96AA; margin-top: 1.5mm; }
+.method span + span::before { content: " · "; }
+
+table.data { width: 100%; border-collapse: collapse; font-size: 8.6pt; margin: 2mm 0; }
+table.data thead { display: table-header-group; }
+table.data th {
+  text-align: left; font-weight: 600; color: #5B6475; background: #F1F3F8; padding: 2mm 2.5mm;
+  border-bottom: 1px solid #E3E7EF; font-size: 7.8pt; text-transform: uppercase; letter-spacing: 0.04em;
+}
+table.data td { padding: 1.7mm 2.5mm; border-bottom: 1px solid #EEF1F6; vertical-align: top; }
+table.data tr { break-inside: avoid; }
+table.data tr:nth-child(even) td { background: #FAFBFD; }
+
+.sev { display: inline-block; padding: 0.3mm 1.8mm; border-radius: 3mm; font-size: 7.4pt; font-weight: 600; }
+.sev-bloquante { background: #FEF2F2; color: #B91C1C; }
+.sev-importante { background: #FFFBEB; color: #B45309; }
+.sev-mineure { background: #EFF6FF; color: #1D4ED8; }
+
+/* ------------------------------------------------------------------ qualité */
+.quality-top { display: table; width: 100%; margin-bottom: 4mm; }
+.quality-top .gauge { display: table-cell; width: 62mm; text-align: center; vertical-align: middle; }
+.dims { display: table-cell; vertical-align: middle; padding-left: 6mm; }
+.dim { margin-bottom: 2.2mm; }
+.dim .row { font-size: 8.8pt; }
+.dim .row .num { float: right; }
+.bar { height: 1.8mm; background: #EEF1F6; border-radius: 1mm; overflow: hidden; margin-top: 0.8mm; }
+.bar > span { display: block; height: 100%; background: var(--brand); border-radius: 1mm; }
+.counters { display: table; width: 100%; table-layout: fixed; border-spacing: 4mm 0; margin: 3mm 0 5mm; }
+.counter { display: table-cell; border: 1px solid #E3E7EF; border-radius: 3mm; padding: 3mm 4mm; }
+.counter .n { font-size: 18pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+.counter.bloquante .lbl { color: #DC2626; }
+.counter.importante .lbl { color: #D97706; }
+.counter.mineure .lbl { color: #2563EB; }
+.counter .lbl { font-size: 8pt; font-weight: 600; }
+
+.annex-list { padding-left: 4.5mm; }
+.annex-list li { margin-bottom: 1.8mm; }
+.empty { color: #5B6475; font-style: italic; }
+.kpi:nth-child(3n) { margin-right: 0; }

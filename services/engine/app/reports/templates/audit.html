@@ -1,0 +1,65 @@
+{% import "_macros.html" as m %}
+{{ m.head(doc, css) }}
+<body>
+{{ m.cover(doc, "Audit de la qualité des données") }}
+
+{% set q = doc.quality %}
+{{ m.toc([
+  {"id": "synthese", "label": "Synthèse"},
+  {"id": "score", "label": "Score de qualité"},
+  {"id": "anomalies", "label": "Anomalies par famille et gravité"},
+  {"id": "corrections", "label": "Corrections appliquées"},
+  {"id": "restant", "label": "Étapes restantes"},
+  {"id": "annexes", "label": "Annexes : dictionnaire des données et méthodologie"},
+]) }}
+
+<section class="chapter" id="synthese">
+  <h2>Synthèse</h2>
+  {{ m.commentary(doc) }}
+</section>
+
+<section class="chapter" id="score">
+  <h2>Score de qualité</h2>
+  <p>Le score (sur 100) mesure la fiabilité du jeu de données « {{ doc.dataset_name or "—" }} »{% if doc.row_count is not none %}, {{ doc.row_count|num }} lignes et {{ doc.column_count|num }} colonnes{% endif %}.</p>
+  {{ m.quality_overview(q) }}
+  {% if q.history|length > 1 %}
+  <h3>Évolution du score au fil des versions</h3>
+  <table class="data">
+    <thead><tr><th>Version</th><th>Date</th><th>Note</th><th class="num">Score</th></tr></thead>
+    <tbody>
+    {% for h in q.history %}
+      <tr><td>v{{ h.version }}</td><td>{{ h.date }}</td><td>{{ h.note or "—" }}</td><td class="num">{{ (h.score|round|int) if h.score is not none else "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="chapter" id="anomalies">
+  <h2>Anomalies par famille et gravité</h2>
+  <p>{{ q.anomaly_count|num }} anomalie{{ "s" if q.anomaly_count > 1 else "" }} détectée{{ "s" if q.anomaly_count > 1 else "" }} lors de l'audit du {{ q.audit_date }}.</p>
+  {{ m.families(q) }}
+</section>
+
+<section class="chapter" id="corrections">
+  <h2>Corrections appliquées</h2>
+  {{ m.corrections(q, 80) }}
+</section>
+
+<section class="chapter" id="restant">
+  <h2>Étapes restantes</h2>
+  <p>Anomalies encore ouvertes, de la plus grave à la moins grave, avec l'action recommandée.</p>
+  {{ m.remaining(q, 60) }}
+</section>
+
+<section class="chapter" id="annexes">
+  <h2>Annexes</h2>
+  {% if doc.dictionary %}
+  <h3>Dictionnaire des données</h3>
+  {{ m.dictionary(doc.dictionary) }}
+  {% endif %}
+  <h3>Méthodologie</h3>
+  <ul class="annex-list">{% for line in doc.methodology %}<li>{{ line }}</li>{% endfor %}</ul>
+</section>
+</body>
+</html>

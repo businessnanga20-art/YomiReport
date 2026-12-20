@@ -1,0 +1,36 @@
+# Dépendances
+node_modules/
+.pnpm-store/
+
+# Next.js
+apps/web/.next/
+apps/web/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Secrets — ne jamais committer
+.env
+.env.*
+!.env.example
+*.local
+
+# Données locales
+services/engine/data/
+*.parquet
+
+# Divers
+.DS_Store
+Thumbs.db
+.vercel
+.supabase/
+coverage/

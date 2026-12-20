@@ -1,0 +1,66 @@
+{% import "_macros.html" as m %}
+{{ m.head(doc, css) }}
+<body>
+{{ m.cover(doc, "Rapport") }}
+
+{% set entries = [{"id": "resume", "label": "Résumé exécutif"}] %}
+{% if doc.kpis %}{% set _ = entries.append({"id": "indicateurs", "label": "Indicateurs clés"}) %}{% endif %}
+{% if doc.sections %}
+  {% set _ = entries.append({"id": "analyses", "label": "Analyses détaillées"}) %}
+  {% for s in doc.sections %}{% set _ = entries.append({"id": s.id, "label": s.title, "sub": true}) %}{% endfor %}
+{% endif %}
+{% if doc.comparisons %}{% set _ = entries.append({"id": "comparaisons", "label": "Comparaison avec la période précédente"}) %}{% endif %}
+{% if doc.quality %}{% set _ = entries.append({"id": "qualite", "label": "Qualité des données"}) %}{% endif %}
+{% set _ = entries.append({"id": "annexes", "label": "Annexes : dictionnaire des données et méthodologie"}) %}
+{{ m.toc(entries) }}
+
+<section class="chapter" id="resume">
+  <h2>Résumé exécutif</h2>
+  {{ m.commentary(doc) }}
+  {% if doc.warnings %}<p class="small muted">{{ doc.warnings|join(" ") }}</p>{% endif %}
+</section>
+
+{% if doc.kpis %}
+<section class="chapter" id="indicateurs">
+  <h2>Indicateurs clés</h2>
+  {% if doc.period_label %}<p class="muted">Période : {{ doc.period_label }}.</p>{% endif %}
+  {{ m.kpi_cards(doc.kpis) }}
+</section>
+{% endif %}
+
+{% if doc.sections %}
+<section class="chapter" id="analyses">
+  <h2>Analyses détaillées</h2>
+  {% for s in doc.sections %}{{ m.analysis(s) }}{% endfor %}
+</section>
+{% endif %}
+
+{% if doc.comparisons %}
+<section class="chapter" id="comparaisons">
+  <h2>Comparaison avec la période précédente</h2>
+  <p class="muted">Chaque indicateur est rapproché de la période précédente de même durée.</p>
+  {{ m.comparisons(doc.comparisons) }}
+</section>
+{% endif %}
+
+{% if doc.quality %}
+<section class="chapter" id="qualite">
+  <h2>Qualité des données</h2>
+  <p>Avant analyse, les données ont été contrôlées et, si nécessaire, corrigées. Le score de qualité résume la fiabilité du jeu de données utilisé.</p>
+  {{ m.quality_overview(doc.quality) }}
+  <h3>Principales corrections appliquées</h3>
+  {{ m.corrections(doc.quality, 12) }}
+</section>
+{% endif %}
+
+<section class="chapter" id="annexes">
+  <h2>Annexes</h2>
+  {% if doc.dictionary %}
+  <h3>Dictionnaire des données</h3>
+  {{ m.dictionary(doc.dictionary) }}
+  {% endif %}
+  <h3>Méthodologie</h3>
+  <ul class="annex-list">{% for line in doc.methodology %}<li>{{ line }}</li>{% endfor %}</ul>
+</section>
+</body>
+</html>
