@@ -4,6 +4,9 @@ Toutes les routes métier sont internes : protégées par la signature HMAC
 (voir app/security.py). Seule /health est publique et ne renvoie aucune donnée.
 """
 
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, FastAPI
@@ -14,7 +17,26 @@ from app.security import verify_signature
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Démarre la file de traitements à côté de l'API si ``WORKER_IN_API`` est actif."""
+    if not settings.worker_in_api:
+        yield
+        return
+    from app import worker
+
+    worker.configure_logging()
+    stop = threading.Event()
+    thread = threading.Thread(target=worker.run_loop, args=(stop,), name="worker", daemon=True)
+    thread.start()
+    yield
+    stop.set()
+    thread.join(timeout=20)
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="YomiReport — Moteur",
     version=__version__,
     # Pas de documentation publique hors développement.

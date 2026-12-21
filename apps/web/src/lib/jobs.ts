@@ -1,5 +1,8 @@
 import "server-only"
 
+import { after } from "next/server"
+
+import { wakeEngine } from "@/lib/engine"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Json } from "@/lib/supabase/database.types"
 
@@ -19,5 +22,7 @@ export async function enqueueJob(
     .select("id")
     .single()
   if (error) throw new Error(error.message)
+  // Hébergement gratuit : le moteur s'endort sans visite. On le réveille sans faire attendre l'utilisateur.
+  after(wakeEngine)
   return data.id
 }

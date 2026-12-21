@@ -41,6 +41,12 @@ YomiReport se compose de trois éléments à mettre en ligne :
 Le moteur est livré avec un `Dockerfile`. Deux processus doivent tourner :
 l'API (`uvicorn`) et le **worker** de la file de traitements (`python -m app.worker`).
 
+**Option gratuite — Render « Free » (Francfort), pour démarrer**
+- « New → Blueprint » : `render.yaml` crée le service gratuit (API et file de traitements réunies, `WORKER_IN_API=true`).
+- Limites : 512 Mo de mémoire (audit mesuré à environ 300 Mo pour 10 000 lignes, 420 Mo pour 50 000),
+  processeur très lent, mise en veille après 15 minutes sans visite (réveil automatique, environ une minute).
+- Pour des clients payants : `plan: starter` dans `render.yaml`.
+
 **Option A — Render (Francfort), le plus simple**
 - « New → Web Service » depuis le dépôt GitHub, dossier racine `services/engine`, environnement Docker, région Frankfurt.
 - Commande de démarrage : `./start-all.sh` (lance l'API et le worker dans le même service).

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import signal
+import threading
 import time
 import traceback
 from collections.abc import Callable
@@ -110,25 +111,16 @@ def _finish_failed(supa: Supa, job: dict[str, Any], message: str) -> None:
     )
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+def run_loop(stop: threading.Event) -> None:
+    """Traite la file jusqu'à ce que ``stop`` soit déclenché."""
     supa = Supa()
     handlers = _handlers()
     log.info("Worker démarré — traitements : %s", ", ".join(sorted(handlers)))
-    running = True
-
-    def stop(*_: object) -> None:
-        nonlocal running
-        running = False
-
-    signal.signal(signal.SIGINT, stop)
-    signal.signal(signal.SIGTERM, stop)
-    last_requeue = 0.0
+    last_requeue: float | None = None
     idle = 0.5
-    while running:
+    while not stop.is_set():
         try:
-            if time.monotonic() - last_requeue > 60:
+            if last_requeue is None or time.monotonic() - last_requeue > 60:
                 supa.rpc("requeue_stale_jobs", {"max_minutes": 30})
                 last_requeue = time.monotonic()
             if process_one(supa, handlers):
@@ -136,9 +128,22 @@ def main() -> None:
                 continue
         except Exception as exc:  # réseau indisponible, etc.
             log.warning("Boucle du worker : %s", exc)
-        time.sleep(idle)
+        stop.wait(idle)
         idle = min(idle * 1.5, 3.0)
     supa.close()
+
+
+def configure_logging() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def main() -> None:
+    configure_logging()
+    stop = threading.Event()
+    signal.signal(signal.SIGINT, lambda *_: stop.set())
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    run_loop(stop)
 
 
 if __name__ == "__main__":

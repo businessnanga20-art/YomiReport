@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = ""
 
+    # Lance la file de traitements dans le processus de l'API (hébergement à mémoire limitée).
+    worker_in_api: bool = False
+
     default_phone_region: str = "GN"
     max_upload_mb: int = 50
 

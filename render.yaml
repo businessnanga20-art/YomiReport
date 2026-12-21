@@ -7,16 +7,22 @@ services:
     name: yomireport-engine
     runtime: docker
     region: frankfurt
-    plan: starter
+    plan: free # s'endort après 15 min sans visite ; passer à « starter » pour un service continu
     rootDir: services/engine
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: ./start-all.sh
     healthCheckPath: /health
     autoDeploy: true
     envVars:
       - key: APP_ENV
         value: production
+      # API et file de traitements dans un seul processus : tient dans 512 Mo.
+      - key: WORKER_IN_API
+        value: "true"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       - key: DEFAULT_PHONE_REGION
         value: GN
       - key: MAX_UPLOAD_MB

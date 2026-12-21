@@ -12,6 +12,17 @@ export class EngineError extends Error {
   }
 }
 
+/** Réveille le moteur s'il est en veille (route publique, sans donnée). N'échoue jamais. */
+export async function wakeEngine(): Promise<void> {
+  const base = (process.env.ENGINE_URL ?? "").replace(/\/$/, "")
+  if (!base) return
+  try {
+    await fetch(`${base}/health`, { signal: AbortSignal.timeout(90_000), cache: "no-store" })
+  } catch {
+    /* le traitement reste dans la file et sera repris au prochain réveil */
+  }
+}
+
 /**
  * Appel signé au moteur Python (jamais depuis le navigateur).
  * Signature : HMAC-SHA256(ENGINE_SECRET, "{ts}.{METHOD}.{path}.{sha256(corps)}").
