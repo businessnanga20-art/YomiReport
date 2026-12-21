@@ -1,6 +1,6 @@
 -- =============================================================================
 -- YomiReport — Installation complète de la base de PRODUCTION
--- Généré automatiquement à partir de supabase/migrations (13 migrations).
+-- Généré automatiquement à partir de supabase/migrations (14 migrations).
 -- À coller en une fois dans Supabase → SQL Editor → Run, sur un projet VIDE.
 -- Tout s'exécute dans une seule transaction : en cas d'erreur, rien n'est appliqué.
 -- Ne contient aucun compte de démonstration.
@@ -2369,6 +2369,16 @@ grant execute on function
   public.organization_storage_objects(uuid)
 to service_role;
 
+-- ---------------------------------------------------------------------------
+-- Migration 20261221220001_lock_trigger_functions.sql
+-- ---------------------------------------------------------------------------
+-- Fonctions de déclencheur : jamais exécutables directement par un utilisateur.
+-- (Selon les droits par défaut du projet Supabase, « authenticated » pouvait en hériter.)
+revoke execute on function
+  public.handle_new_user(),
+  public.ensure_org_keeps_admin()
+from public, anon, authenticated;
+
 -- Historique des migrations (compatible avec « supabase db push » ensuite)
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (
@@ -2389,7 +2399,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261218000100', 'anomalies_details'),
   ('20261218000200', 'billing_admin'),
   ('20261218003000', 'kobo_sync'),
-  ('20261220000400', 'privacy')
+  ('20261220000400', 'privacy'),
+  ('20261221220001', 'lock_trigger_functions')
 on conflict (version) do nothing;
 
 commit;

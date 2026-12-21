@@ -27,6 +27,14 @@ YomiReport se compose de trois éléments à mettre en ligne :
    (ex. `https://yomireport.vercel.app`) et ajouter `https://<votre-domaine>/auth/confirmer`
    dans « Redirect URLs ».
 6. Activer les sauvegardes quotidiennes (incluses dans les offres payantes).
+7. **E-mails** : le service intégré de Supabase est réservé aux tests. Configurer un service d'envoi
+   (Brevo, Resend…) dans **Authentication → Emails → SMTP Settings**, sinon les clients ne reçoivent
+   pas leur e-mail de confirmation.
+8. Clé serveur : utiliser la clé **`service_role`** au format « legacy » (commence par `eyJ`),
+   car le moteur l'envoie comme jeton d'autorisation.
+
+> Projet de production actuel : `mddbhfitloaesyrmldzm` (Francfort), installé.
+
 
 ## 2. Moteur (services/engine)
 
@@ -59,6 +67,11 @@ Variables d'environnement du moteur (voir `services/engine/.env.example`) :
 Vérification : `https://<adresse-du-moteur>/health` doit répondre `{"status":"ok", …}`.
 
 ## 3. Site sur Vercel (apps/web)
+
+> En ligne : https://yomireport.vercel.app (projet `yomireport`, équipe Team_Nanga), déployé avec
+> l'outil Vercel, sans lien GitHub. L'offre « Hobby » est réservée à un usage non commercial :
+> passer à l'offre Pro avant de vendre des abonnements.
+
 
 1. Pousser le dépôt sur GitHub (dépôt **privé**).
 2. Sur Vercel : « Add New → Project », importer le dépôt, **Root Directory = `apps/web`**
