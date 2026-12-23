@@ -40,7 +40,7 @@ function toPublicPlan(plan: Plan): PublicPlan {
     currency: plan.currency,
     featured: fallback?.featured,
     limits: {
-      duration: trialDays ? `${trialDays} jours` : (fallback?.limits.duration ?? "Mensuel ou annuel"),
+      duration: trialDays ? `${trialDays} jours` : (fallback?.limits.duration ?? "Mensuel"),
       users: l.users ?? fallback?.limits.users ?? 1,
       filesPerMonth: l.files_per_month ?? fallback?.limits.filesPerMonth ?? 0,
       maxRowsPerFile: l.max_rows_per_file ?? fallback?.limits.maxRowsPerFile ?? 0,

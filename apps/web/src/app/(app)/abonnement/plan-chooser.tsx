@@ -49,10 +49,13 @@ export function PlanChooser({
   const [period, setPeriod] = useState<ChooserPeriod>(1)
   const [selected, setSelected] = useState<ChooserPlan | null>(null)
 
+  // Seules les durées qui ont un prix sont proposées.
+  const periods = PERIODS.filter((p) => p.months === 1 || plans.some((pl) => pl.offers[p.months]))
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Durée de l'abonnement">
-        {PERIODS.map((p) => {
+        {periods.map((p) => {
           const best = Math.max(...plans.map((pl) => pl.offers[p.months]?.discount ?? 0))
           return (
             <button
@@ -184,6 +187,7 @@ function DeclareDialog({
         <div className="rounded-lg border bg-surface-2 p-4">
           <p className="text-xs text-muted-foreground">Montant à payer</p>
           <p className="text-2xl font-semibold tabular-nums">{offer.price}</p>
+          {offer.equivalent && <p className="text-sm text-muted-foreground">{offer.equivalent} (indicatif)</p>}
           <div className="mt-3 flex items-start gap-2 text-sm">
             <SmartphoneIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
             {orangeMoneyNumber ? (

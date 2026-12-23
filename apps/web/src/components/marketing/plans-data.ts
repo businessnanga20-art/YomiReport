@@ -33,7 +33,7 @@ export const PUBLIC_PLANS: PublicPlan[] = [
     name: "Gratuit",
     tagline: "Essai complet de 14 jours",
     price: 0,
-    currency: "GNF",
+    currency: "USD",
     limits: {
       duration: "14 jours",
       users: 1,
@@ -50,11 +50,11 @@ export const PUBLIC_PLANS: PublicPlan[] = [
     code: "pro",
     name: "Pro",
     tagline: "Pour les analystes et les petites équipes",
-    price: null,
-    currency: "GNF",
+    price: 10,
+    currency: "USD",
     featured: true,
     limits: {
-      duration: "Mensuel ou annuel",
+      duration: "Mensuel",
       users: 3,
       filesPerMonth: 50,
       maxRowsPerFile: 200_000,
@@ -69,10 +69,10 @@ export const PUBLIC_PLANS: PublicPlan[] = [
     code: "equipe",
     name: "Équipe",
     tagline: "Pour les organisations et les services",
-    price: null,
-    currency: "GNF",
+    price: 15,
+    currency: "USD",
     limits: {
-      duration: "Mensuel ou annuel",
+      duration: "Mensuel",
       users: 10,
       filesPerMonth: 200,
       maxRowsPerFile: 500_000,
@@ -88,6 +88,11 @@ export const PUBLIC_PLANS: PublicPlan[] = [
 /** Nombre formaté à la française : 10 000, 1 500. */
 export function formatPlanNumber(value: number): string {
   return new Intl.NumberFormat("fr-FR").format(value).replace(/ | /g, " ")
+}
+
+/** Symbole affiché après un prix : « 10 $ », « 90 000 GNF ». */
+export function currencySymbol(currency: string): string {
+  return currency === "USD" ? "$" : currency === "EUR" ? "€" : currency
 }
 
 /** Points forts listés sur les cartes de formule. */

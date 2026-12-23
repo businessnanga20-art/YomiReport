@@ -131,8 +131,7 @@ async function SubscriptionContent() {
           <h2 className="text-lg font-semibold tracking-tight">Changer ou prolonger votre formule</h2>
           <p className="text-sm text-muted-foreground">
             Prix en {plans[0]?.currency ?? "GNF"}
-            {displayCurrency !== (plans[0]?.currency ?? "GNF") ? `, avec un équivalent indicatif en ${displayCurrency}` : ""}. Plus la
-            durée est longue, plus la remise est importante.
+            {displayCurrency !== (plans[0]?.currency ?? "GNF") ? `, avec un équivalent indicatif en ${displayCurrency}` : ""}.
           </p>
         </div>
         {chooserPlans.length ? (

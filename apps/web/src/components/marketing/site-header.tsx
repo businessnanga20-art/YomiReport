@@ -36,7 +36,7 @@ export function SiteHeader() {
           <Logo />
         </Link>
 
-        <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Navigation principale" className="hidden items-center gap-1 lg:flex">
           {publicNav.map((item) => (
             <Link
               key={item.href}
@@ -69,7 +69,7 @@ export function SiteHeader() {
               render={
                 <button
                   type="button"
-                  className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "md:hidden")}
+                  className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "lg:hidden")}
                   aria-label="Ouvrir le menu"
                 />
               }

@@ -2,6 +2,7 @@ import Link from "next/link"
 import { BuildingIcon, CheckIcon, CrownIcon, MessageCircleIcon, RocketIcon } from "lucide-react"
 
 import {
+  currencySymbol,
   formatPlanNumber,
   planHighlights,
   PUBLIC_PLANS,
@@ -87,7 +88,7 @@ export function PricingCards({
                           {formatPlanNumber(plan.price)}
                         </span>
                         <span className="text-sm text-white/70">
-                          {plan.currency}
+                          {currencySymbol(plan.currency)}
                           {!isFree && " / mois"}
                         </span>
                       </>
@@ -102,7 +103,7 @@ export function PricingCards({
                       ? `Pendant ${plan.limits.duration}, sans engagement`
                       : plan.price === null
                         ? "Prix communiqué prochainement"
-                        : "Prépayé pour 1, 3 ou 12 mois"}
+                        : "Prix de lancement, prépayé au mois"}
                   </p>
                 </div>
 
@@ -129,14 +130,16 @@ export function PricingCards({
                 ) : (
                   <a
                     href={demoWhatsappUrl(
-                      `Bonjour, je souhaite connaître le tarif de la formule ${plan.name} de YomiReport.`
+                      plan.price === null
+                        ? `Bonjour, je souhaite connaître le tarif de la formule ${plan.name} de YomiReport.`
+                        : `Bonjour, je souhaite prendre la formule ${plan.name} de YomiReport à ${formatPlanNumber(plan.price)} ${currencySymbol(plan.currency)} par mois.`
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={ctaClass}
                   >
                     <MessageCircleIcon className="size-4" aria-hidden />
-                    Demander le tarif
+                    {plan.price === null ? "Demander le tarif" : `Choisir ${plan.name}`}
                     <span className="sr-only"> (ouvre WhatsApp dans un nouvel onglet)</span>
                   </a>
                 )}
@@ -147,7 +150,7 @@ export function PricingCards({
       </div>
 
       <p className="mt-10 text-center text-sm text-white/70">
-        Prépayé par période, sans prélèvement automatique
+        Prépayé, sans prélèvement automatique
       </p>
     </div>
   )

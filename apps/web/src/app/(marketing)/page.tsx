@@ -94,7 +94,7 @@ const FAQ = [
   },
   {
     q: "Comment payer mon abonnement ?",
-    a: "Par Orange Money. Les abonnements sont prépayés par période (1, 3 ou 12 mois, avec remise annuelle). Une facture PDF vous est envoyée après chaque paiement, et un rappel vous prévient avant l'expiration.",
+    a: "Par Orange Money. Les abonnements sont prépayés au mois, sans prélèvement automatique. Une facture PDF vous est envoyée après chaque paiement, et un rappel vous prévient avant l'expiration.",
   },
   {
     q: "Que se passe-t-il à la fin de mon abonnement ?",
@@ -423,11 +423,11 @@ export default function HomePage() {
         <SectionHeading
           eyebrow="Formules"
           title="Commencez gratuitement, évoluez à votre rythme"
-          description="Paiement par Orange Money, prépayé par période : 1 mois, 3 mois ou 12 mois avec remise."
+          description="Pro à 10 $ et Équipe à 15 $ par mois : des prix de lancement, prépayés et sans engagement."
         />
         <WithPublicPlans render={(plans) => <PricingCards plans={plans} />} />
         <p className="mt-10 text-center text-sm text-muted-foreground">
-          Les prix des formules Pro et Équipe seront communiqués prochainement.{" "}
+          Les prix de lancement peuvent évoluer pour les nouvelles périodes.{" "}
           <Link href="/tarifs" className="font-medium text-primary underline-offset-4 hover:underline">
             Comparer les formules en détail
           </Link>

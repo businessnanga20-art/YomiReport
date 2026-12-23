@@ -12,7 +12,7 @@ import {
 
 import { WithPublicPlans } from "@/components/marketing/live-plans"
 import { PageHero } from "@/components/marketing/page-hero"
-import { formatPlanNumber, type PublicPlan } from "@/components/marketing/plans-data"
+import { currencySymbol, formatPlanNumber, type PublicPlan } from "@/components/marketing/plans-data"
 import { PricingCards } from "@/components/marketing/pricing-cards"
 import { Section, SectionHeading } from "@/components/marketing/section"
 import { demoWhatsappUrl, FOUNDER_LINKS, publicPageMetadata } from "@/components/marketing/site-config"
@@ -46,7 +46,7 @@ const COMPARISON: Row[] = [
   { label: "Votre logo sur les rapports", value: (p) => p.limits.customLogo },
   {
     label: "Prix",
-    value: (p) => (p.price === null ? "Sur demande" : `${formatPlanNumber(p.price)} ${p.currency}`),
+    value: (p) => (p.price === null ? "Sur demande" : `${formatPlanNumber(p.price)} ${currencySymbol(p.currency)}${p.price > 0 ? " / mois" : ""}`),
   },
 ]
 
@@ -59,7 +59,7 @@ const PAYMENT_STEPS = [
   {
     icon: TimerIcon,
     title: "Prépayé, sans prélèvement",
-    text: "Les abonnements sont payés à l'avance pour 1 mois, 3 mois ou 12 mois (avec remise). Aucun prélèvement automatique, aucune surprise.",
+    text: "Les abonnements sont payés à l'avance au mois. Aucun prélèvement automatique, aucune surprise.",
   },
   {
     icon: BellRingIcon,
@@ -69,7 +69,7 @@ const PAYMENT_STEPS = [
   {
     icon: FileTextIcon,
     title: "Facture après chaque paiement",
-    text: "Une facture PDF vous est envoyée dès que le paiement est confirmé. Prix affichés en GNF par défaut ; XOF et EUR possibles.",
+    text: "Une facture PDF vous est envoyée dès que le paiement est confirmé. Les prix sont fixés en dollars ; votre espace affiche un équivalent indicatif dans votre monnaie.",
   },
 ]
 
@@ -87,8 +87,8 @@ const QUESTIONS = [
     a: "Oui. Vous pouvez passer à une formule supérieure à tout moment depuis la page Abonnement de votre espace ; les nouvelles limites s'appliquent dès l'activation.",
   },
   {
-    q: "Pourquoi les prix Pro et Équipe ne sont-ils pas affichés ?",
-    a: "Les prix définitifs seront communiqués prochainement. En attendant, écrivez-nous sur WhatsApp : nous vous indiquerons le tarif adapté à votre organisation et à votre monnaie.",
+    q: "Les prix vont-ils changer ?",
+    a: "10 $ et 15 $ par mois sont des prix de lancement. Ils pourront augmenter plus tard, mais jamais sur une période que vous avez déjà payée.",
   },
 ]
 
@@ -153,7 +153,7 @@ function ComparisonTable({ plans }: { plans: PublicPlan[] }) {
 }
 
 export default function PricingPage() {
-  const contactUrl = demoWhatsappUrl("Bonjour, je souhaite connaître les tarifs de YomiReport.")
+  const contactUrl = demoWhatsappUrl("Bonjour, j'ai une question sur les tarifs de YomiReport.")
 
   return (
     <>
@@ -167,14 +167,14 @@ export default function PricingPage() {
         <h2 className="sr-only">Les formules</h2>
         <WithPublicPlans render={(plans) => <PricingCards plans={plans} />} />
         <p className="mt-10 text-center text-sm text-muted-foreground">
-          Les prix des formules Pro et Équipe seront communiqués prochainement.{" "}
+          Prix de lancement, en dollars américains. Une question ?{" "}
           <a
             href={contactUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            Demandez-nous un tarif sur WhatsApp
+            Écrivez-nous sur WhatsApp
           </a>{" "}
           ou{" "}
           <a

@@ -77,7 +77,7 @@ const SECTIONS: LegalSection[] = [
           limites et leurs prix sont décrits sur la page <Link href="/tarifs" className="text-primary underline-offset-4 hover:underline">Tarifs</Link>.
         </p>
         <ul>
-          <li>Les abonnements sont prépayés par période (1, 3 ou 12 mois) et ne sont pas renouvelés automatiquement.</li>
+          <li>Les abonnements sont prépayés au mois et ne sont pas renouvelés automatiquement.</li>
           <li>Le paiement en ligne n&apos;est pas encore activé ; le paiement par Orange Money est prévu. Une facture est émise après chaque paiement confirmé.</li>
           <li>Sauf disposition légale contraire, les sommes versées pour une période entamée ne sont pas remboursables.</li>
           <li>Lorsqu&apos;une limite est atteinte ou qu&apos;un abonnement expire, l&apos;espace passe en lecture seule pendant 30 jours avant toute suppression, après rappel.</li>
