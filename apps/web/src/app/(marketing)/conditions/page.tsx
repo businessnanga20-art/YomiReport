@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { LegalDocument, type LegalSection } from "@/components/marketing/legal-document"
+import { LEGAL } from "@/components/marketing/legal-identity"
 import { publicPageMetadata } from "@/components/marketing/site-config"
 
 export const metadata = publicPageMetadata({
@@ -19,8 +20,7 @@ const SECTIONS: LegalSection[] = [
         <p>
           Les présentes conditions générales d&apos;utilisation (les « Conditions ») encadrent
           l&apos;accès et l&apos;utilisation du service en ligne YomiReport (le « Service »), édité
-          par <strong>[Raison sociale]</strong>, [forme juridique] au capital de [montant], immatriculée
-          sous le numéro [numéro RCCM / RCS], dont le siège est situé [Adresse] (l&apos;« Éditeur »).
+          par <strong>{LEGAL.editor}</strong>, {LEGAL.status}, {LEGAL.address} (l&apos;« Éditeur »).
         </p>
         <p>
           En créant un compte ou en utilisant le Service, l&apos;utilisateur accepte sans réserve les
@@ -73,13 +73,13 @@ const SECTIONS: LegalSection[] = [
     content: (
       <>
         <p>
-          Une période d&apos;essai gratuite de [14] jours est proposée. Les formules payantes, leurs
+          Une période d&apos;essai gratuite de 14 jours est proposée. Les formules payantes, leurs
           limites et leurs prix sont décrits sur la page <Link href="/tarifs" className="text-primary underline-offset-4 hover:underline">Tarifs</Link>.
         </p>
         <ul>
           <li>Les abonnements sont prépayés par période (1, 3 ou 12 mois) et ne sont pas renouvelés automatiquement.</li>
-          <li>Le paiement s&apos;effectue par Orange Money [ou tout autre moyen indiqué]. Une facture est émise après chaque paiement confirmé.</li>
-          <li>Sauf disposition légale contraire, les sommes versées pour une période entamée ne sont pas remboursables : [à préciser].</li>
+          <li>Le paiement en ligne n&apos;est pas encore activé ; le paiement par Orange Money est prévu. Une facture est émise après chaque paiement confirmé.</li>
+          <li>Sauf disposition légale contraire, les sommes versées pour une période entamée ne sont pas remboursables.</li>
           <li>Lorsqu&apos;une limite est atteinte ou qu&apos;un abonnement expire, l&apos;espace passe en lecture seule pendant 30 jours avant toute suppression, après rappel.</li>
         </ul>
       </>
@@ -133,7 +133,7 @@ const SECTIONS: LegalSection[] = [
         sans garantie d&apos;absence d&apos;interruption. Des opérations de maintenance peuvent être
         programmées ; l&apos;Éditeur s&apos;efforce de les annoncer à l&apos;avance. Le Service peut
         évoluer ; les fonctionnalités essentielles d&apos;une formule en cours ne sont pas retirées sans
-        information préalable. [Niveau de service éventuel à préciser.]
+        information préalable. Aucun niveau de service chiffré n&apos;est garanti à ce stade.
       </p>
     ),
   },
@@ -156,8 +156,8 @@ const SECTIONS: LegalSection[] = [
       <p>
         La responsabilité de l&apos;Éditeur ne peut être engagée qu&apos;en cas de faute prouvée et
         est limitée aux dommages directs, dans la limite des sommes versées par le client au titre des
-        [12] derniers mois. L&apos;Éditeur n&apos;est pas responsable des décisions prises sur la base
-        des résultats produits par le Service. [Clause à adapter au droit applicable.]
+        12 derniers mois. L&apos;Éditeur n&apos;est pas responsable des décisions prises sur la base
+        des résultats produits par le Service.
       </p>
     ),
   },
@@ -179,11 +179,11 @@ const SECTIONS: LegalSection[] = [
     content: (
       <>
         <p>
-          Les présentes Conditions sont régies par [droit applicable]. À défaut de résolution amiable,
-          tout litige sera soumis aux juridictions compétentes de [ville / pays].
+          Les présentes Conditions sont régies par {LEGAL.law}. À défaut de résolution amiable,
+          tout litige sera soumis aux juridictions compétentes de {LEGAL.courts}.
         </p>
         <p>
-          Contact : <strong>[Adresse e-mail de contact]</strong> — [Adresse postale].
+          Contact : <strong>{LEGAL.email}</strong> — {LEGAL.address}.
         </p>
       </>
     ),

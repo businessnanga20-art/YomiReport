@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { LegalDocument, type LegalSection } from "@/components/marketing/legal-document"
+import { LEGAL } from "@/components/marketing/legal-identity"
 import { publicPageMetadata } from "@/components/marketing/site-config"
 
 export const metadata = publicPageMetadata({
@@ -18,7 +19,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           Le présent accord (l&apos;« Accord ») est conclu entre l&apos;organisation cliente
-          (le « Responsable du traitement ») et <strong>[Raison sociale]</strong>, [Adresse]
+          (le « Responsable du traitement ») et <strong>{LEGAL.editor}</strong>, {LEGAL.address}
           (le « Sous-traitant »), éditeur du service YomiReport.
         </p>
         <p>
@@ -70,8 +71,8 @@ const SECTIONS: LegalSection[] = [
         <li>Hébergement des données dans l&apos;Union européenne (région de Francfort).</li>
         <li>Chiffrement des communications (TLS) et des fichiers stockés.</li>
         <li>Gestion des accès par rôle (administrateur, analyste, lecteur) et journal d&apos;activité.</li>
-        <li>Moteur de traitement non exposé à Internet, appelé uniquement par les serveurs du Service avec un secret partagé.</li>
-        <li>[Sauvegardes, plan de continuité et procédure de gestion des incidents à préciser.]</li>
+        <li>Moteur de traitement protégé par un secret partagé : les demandes de traitement qui ne viennent pas des serveurs du Service sont refusées.</li>
+        <li>Version de démonstration : aucune sauvegarde automatique n&apos;est en place à ce jour. Conservez une copie de vos fichiers d&apos;origine.</li>
       </ul>
     ),
   },
@@ -83,13 +84,13 @@ const SECTIONS: LegalSection[] = [
         <p>
           Le Responsable du traitement autorise le recours aux sous-traitants ultérieurs listés
           ci-dessous. Le Sous-traitant informe le Responsable du traitement de tout changement envisagé,
-          qui dispose de [30] jours pour s&apos;y opposer.
+          qui dispose de 30 jours pour s&apos;y opposer.
         </p>
         <ul>
           <li>Supabase — base de données, authentification et stockage — Union européenne (Francfort).</li>
-          <li>[Render (Francfort) ou Scaleway (Paris), selon l&apos;hébergeur retenu] — moteur de traitement des données — Union européenne.</li>
+          <li>Render — moteur de traitement des données — Union européenne (Francfort).</li>
           <li>Vercel — hébergement de l&apos;application web — exécution dans l&apos;Union européenne (Francfort).</li>
-          <li>Anthropic — intelligence artificielle, sans données personnelles brutes — États-Unis (clauses contractuelles types).</li>
+          <li>Anthropic — intelligence artificielle (pas encore activée), sans données personnelles brutes — États-Unis (clauses contractuelles types).</li>
         </ul>
       </>
     ),
@@ -100,7 +101,7 @@ const SECTIONS: LegalSection[] = [
     content: (
       <p>
         Le Sous-traitant notifie au Responsable du traitement toute violation de données personnelles
-        dans un délai maximal de [48] heures après en avoir pris connaissance, avec les informations
+        dans un délai maximal de 48 heures après en avoir pris connaissance, avec les informations
         utiles pour lui permettre, le cas échéant, de notifier l&apos;autorité de contrôle et les
         personnes concernées.
       </p>
@@ -114,8 +115,7 @@ const SECTIONS: LegalSection[] = [
         Le Responsable du traitement peut exporter ses données à tout moment. Les fichiers bruts sont
         supprimés automatiquement à l&apos;issue de la durée de conservation choisie (90 jours par
         défaut). À la fin de l&apos;abonnement, l&apos;espace passe en lecture seule pendant 30 jours,
-        puis les données sont supprimées après rappel, y compris dans les sauvegardes dans un délai de
-        [durée à préciser], sauf obligation légale de conservation.
+        puis les données sont supprimées après rappel, sauf obligation légale de conservation.
       </p>
     ),
   },
@@ -126,7 +126,7 @@ const SECTIONS: LegalSection[] = [
       <p>
         Le Sous-traitant met à disposition du Responsable du traitement la documentation nécessaire
         pour démontrer le respect de ses obligations et permet la réalisation d&apos;audits, dans des
-        conditions raisonnables définies d&apos;un commun accord [modalités à préciser].
+        conditions raisonnables définies d&apos;un commun accord.
       </p>
     ),
   },
@@ -135,7 +135,7 @@ const SECTIONS: LegalSection[] = [
     title: "Contact",
     content: (
       <p>
-        Pour toute question relative à cet Accord : <strong>[Contact DPO]</strong> — [Adresse].
+        Pour toute question relative à cet Accord : <strong>{LEGAL.email}</strong> — {LEGAL.address}.
       </p>
     ),
   },

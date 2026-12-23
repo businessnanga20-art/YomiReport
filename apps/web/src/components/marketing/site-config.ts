@@ -16,6 +16,13 @@ export function demoWhatsappUrl(message = "Bonjour, je souhaite une démonstrati
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`
 }
 
+/** Liens du fondateur (pied de page et page Tarifs). */
+export const FOUNDER_LINKS = {
+  booking: "https://rendez-vous-coach-nac.vercel.app/",
+  portfolio: "https://portfolio-nanga.vercel.app",
+  linkedin: "https://www.linkedin.com/in/nanga-alexis-camara-292045242",
+} as const
+
 /** Navigation principale des pages publiques. */
 export const publicNav = [
   { href: "/#fonctionnalites", label: "Fonctionnalités" },

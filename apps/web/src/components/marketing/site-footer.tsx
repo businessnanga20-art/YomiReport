@@ -2,7 +2,7 @@ import Link from "next/link"
 import { MessageCircleIcon, ServerIcon } from "lucide-react"
 
 import { Logo } from "@/components/brand/logo"
-import { demoWhatsappUrl } from "@/components/marketing/site-config"
+import { demoWhatsappUrl, FOUNDER_LINKS } from "@/components/marketing/site-config"
 
 const columns = [
   {
@@ -32,10 +32,16 @@ const columns = [
   },
 ]
 
+const founderLinks = [
+  { href: FOUNDER_LINKS.booking, label: "Prendre rendez-vous" },
+  { href: FOUNDER_LINKS.portfolio, label: "Portfolio" },
+  { href: FOUNDER_LINKS.linkedin, label: "LinkedIn" },
+]
+
 export function SiteFooter() {
   return (
     <footer className="border-t bg-card/40">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div className="max-w-xs">
           <Link href="/" aria-label="YomiReport — accueil" className="inline-block rounded-md">
             <Logo />
@@ -74,6 +80,24 @@ export function SiteFooter() {
             </ul>
           </nav>
         ))}
+        <nav aria-label="Le fondateur">
+          <p className="text-sm font-semibold">Le fondateur</p>
+          <ul className="mt-4 space-y-2.5">
+            {founderLinks.map((l) => (
+              <li key={l.href}>
+                <a
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {l.label}
+                  <span className="sr-only"> (nouvel onglet)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
       <div className="border-t">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">

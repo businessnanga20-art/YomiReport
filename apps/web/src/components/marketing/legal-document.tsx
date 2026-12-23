@@ -21,11 +21,9 @@ export function LegalReviewBanner({ className }: { className?: string }) {
     >
       <ScaleIcon className="mt-0.5 size-5 shrink-0 text-severity-major" aria-hidden />
       <div>
-        <p className="font-semibold">Modèle à faire relire par un juriste avant la mise en ligne</p>
+        <p className="font-semibold">Version de démonstration</p>
         <p className="mt-1 text-muted-foreground">
-          Ce document est un modèle de travail. Les éléments entre crochets (par exemple
-          [Raison sociale]) doivent être complétés, et l&apos;ensemble doit être validé par un
-          professionnel du droit au regard de votre situation et des lois applicables.
+          Ce document sera validé par un juriste avant l&apos;ouverture commerciale de YomiReport.
         </p>
       </div>
     </div>
@@ -36,7 +34,7 @@ export function LegalReviewBanner({ className }: { className?: string }) {
 export function LegalDocument({
   title,
   intro,
-  updatedAt = "[Date de dernière mise à jour]",
+  updatedAt = "22 décembre 2026",
   sections,
 }: {
   title: string

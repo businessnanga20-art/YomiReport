@@ -27,7 +27,7 @@ export function SiteHeader() {
       className={cn(
         "sticky top-0 z-50 w-full transition-[background-color,border-color,backdrop-filter] duration-200",
         scrolled
-          ? "border-b bg-background/75 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60"
+          ? "border-b bg-background/95 backdrop-blur-xl"
           : "border-b border-transparent"
       )}
     >

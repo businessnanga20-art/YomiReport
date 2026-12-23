@@ -15,7 +15,7 @@ import { PageHero } from "@/components/marketing/page-hero"
 import { formatPlanNumber, type PublicPlan } from "@/components/marketing/plans-data"
 import { PricingCards } from "@/components/marketing/pricing-cards"
 import { Section, SectionHeading } from "@/components/marketing/section"
-import { demoWhatsappUrl, publicPageMetadata } from "@/components/marketing/site-config"
+import { demoWhatsappUrl, FOUNDER_LINKS, publicPageMetadata } from "@/components/marketing/site-config"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -175,6 +175,15 @@ export default function PricingPage() {
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
             Demandez-nous un tarif sur WhatsApp
+          </a>{" "}
+          ou{" "}
+          <a
+            href={FOUNDER_LINKS.booking}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            prenez rendez-vous
           </a>
           .
         </p>

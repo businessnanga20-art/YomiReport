@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { LegalDocument, type LegalSection } from "@/components/marketing/legal-document"
+import { LEGAL } from "@/components/marketing/legal-identity"
 import { publicPageMetadata } from "@/components/marketing/site-config"
 
 export const metadata = publicPageMetadata({
@@ -18,10 +19,10 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           Le responsable du traitement des données personnelles des utilisateurs du Service est{" "}
-          <strong>[Raison sociale]</strong>, [forme juridique], [Adresse] (« nous »).
+          <strong>{LEGAL.editor}</strong>, {LEGAL.status}, {LEGAL.address} (« nous »).
         </p>
         <p>
-          Délégué à la protection des données ou référent : <strong>[Contact DPO]</strong>.
+          Contact pour les données personnelles : <strong>{LEGAL.email}</strong>.
         </p>
         <p>
           Cette politique concerne les données des utilisateurs (comptes, facturation, utilisation).
@@ -67,15 +68,13 @@ const SECTIONS: LegalSection[] = [
     content: (
       <>
         <p>
-          L&apos;assistant de YomiReport s&apos;appuie sur un fournisseur de modèles d&apos;intelligence
-          artificielle ([nom du fournisseur, par exemple Anthropic]). Par conception, ce fournisseur{" "}
+          L&apos;assistant de YomiReport n&apos;est pas encore activé. Il s&apos;appuiera sur un fournisseur de modèles d&apos;intelligence artificielle (Anthropic). Par conception, ce fournisseur{" "}
           <strong>ne reçoit jamais les lignes de vos fichiers ni de données personnelles brutes</strong> :
           seulement la structure des fichiers (noms et types de colonnes), des statistiques agrégées,
           des exemples masqués et votre question.
         </p>
         <p>
-          Vos données ne sont pas utilisées pour entraîner des modèles d&apos;intelligence artificielle.
-          [À vérifier au regard des conditions contractuelles du fournisseur retenu.]
+          Nous n&apos;utilisons pas vos données pour entraîner des modèles d&apos;intelligence artificielle. Les conditions contractuelles du fournisseur seront vérifiées avant l&apos;activation de l&apos;assistant.
         </p>
       </>
     ),
@@ -92,10 +91,10 @@ const SECTIONS: LegalSection[] = [
         <ul>
           <li>Hébergement de la base de données, de l&apos;authentification et des fichiers : Supabase — Union européenne (Francfort).</li>
           <li>Hébergement de l&apos;application web : Vercel — exécution dans l&apos;Union européenne (Francfort).</li>
-          <li>Moteur de traitement des données : [Render (Francfort) ou Scaleway (Paris), selon l&apos;hébergeur retenu] — Union européenne.</li>
-          <li>Intelligence artificielle : Anthropic — États-Unis ; ne reçoit que la structure des fichiers, des statistiques agrégées et des exemples masqués, jamais de données personnelles brutes.</li>
-          <li>Paiement : [agrégateur Orange Money à préciser].</li>
-          <li>Envoi d&apos;e-mails : [prestataire à préciser].</li>
+          <li>Moteur de traitement des données : Render — Union européenne (Francfort).</li>
+          <li>Intelligence artificielle (pas encore activée) : Anthropic — États-Unis ; ne reçoit que la structure des fichiers, des statistiques agrégées et des exemples masqués, jamais de données personnelles brutes.</li>
+          <li>Paiement en ligne : pas encore activé, aucun prestataire à ce jour.</li>
+          <li>Envoi des e-mails de compte : Supabase.</li>
         </ul>
       </>
     ),
@@ -108,7 +107,7 @@ const SECTIONS: LegalSection[] = [
         Les données des fichiers sont hébergées dans l&apos;Union européenne. Lorsqu&apos;un
         sous-traitant est situé hors de l&apos;Union européenne, le transfert est encadré par des
         garanties appropriées (clauses contractuelles types de la Commission européenne ou décision
-        d&apos;adéquation). C&apos;est le cas du service d&apos;intelligence artificielle (Anthropic, États-Unis), qui ne reçoit jamais de données personnelles brutes. [Liste des transferts à vérifier.]
+        d&apos;adéquation). C&apos;est le cas du service d&apos;intelligence artificielle (Anthropic, États-Unis), qui ne reçoit jamais de données personnelles brutes, et qui n&apos;est pas encore activé.
       </p>
     ),
   },
@@ -117,11 +116,11 @@ const SECTIONS: LegalSection[] = [
     title: "Durées de conservation",
     content: (
       <ul>
-        <li>Données de compte : pendant toute la durée d&apos;utilisation du Service, puis [durée] après la fermeture du compte.</li>
+        <li>Données de compte : pendant toute la durée d&apos;utilisation du Service, puis 12 mois après la fermeture du compte.</li>
         <li>Fichiers bruts importés : supprimés automatiquement après la durée choisie par l&apos;organisation (90 jours par défaut).</li>
         <li>Données d&apos;une organisation dont l&apos;abonnement a expiré : lecture seule pendant 30 jours, puis suppression après rappel.</li>
-        <li>Factures et pièces comptables : [durée légale applicable].</li>
-        <li>Journal d&apos;activité : [durée à préciser, par exemple 12 mois].</li>
+        <li>Factures et pièces comptables : durée légale applicable.</li>
+        <li>Journal d&apos;activité : 12 mois.</li>
       </ul>
     ),
   },
@@ -152,9 +151,8 @@ const SECTIONS: LegalSection[] = [
           des directives relatives à leur sort après votre décès.
         </p>
         <p>
-          Pour les exercer, écrivez à <strong>[Contact DPO]</strong>. Vous pouvez également introduire
-          une réclamation auprès de l&apos;autorité de protection des données compétente ([CNIL ou
-          autorité nationale à préciser]).
+          Pour les exercer, écrivez à <strong>{LEGAL.email}</strong>. Vous pouvez également introduire
+          une réclamation auprès de l&apos;autorité de protection des données compétente dans votre pays.
         </p>
       </>
     ),
@@ -166,8 +164,7 @@ const SECTIONS: LegalSection[] = [
       <p>
         YomiReport utilise uniquement les cookies et le stockage local strictement nécessaires au
         fonctionnement du Service (maintien de la session, préférence d&apos;affichage clair ou
-        sombre). Aucun cookie publicitaire n&apos;est déposé. [À mettre à jour si un outil de mesure
-        d&apos;audience est ajouté.]
+        sombre). Aucun cookie publicitaire n&apos;est déposé. Cette page sera mise à jour si un outil de mesure d&apos;audience est ajouté.
       </p>
     ),
   },
