@@ -100,14 +100,14 @@ export default async function HistoryPage({ params, searchParams }: PageProps<"/
           <div className="flex flex-wrap items-center gap-2">
             <form className="flex flex-wrap items-center gap-2">
               {dataset && <input type="hidden" name="jeu" value={dataset.id} />}
-              <NativeSelect name="periode" aria-label="Période" className="[&_select]:h-9" defaultValue={period}>
+              <NativeSelect name="periode" aria-label="Période" className="w-44 [&_select]:h-9" defaultValue={period}>
                 {PERIODS.map((p) => (
                   <option key={p.value} value={p.value}>
                     {p.label}
                   </option>
                 ))}
               </NativeSelect>
-              <NativeSelect name="personne" aria-label="Personne" className="[&_select]:h-9" defaultValue={person ?? ""}>
+              <NativeSelect name="personne" aria-label="Personne" className="w-44 [&_select]:h-9" defaultValue={person ?? ""}>
                 <option value="">Tout le monde</option>
                 {people.map((p) => (
                   <option key={p.id} value={p.id}>

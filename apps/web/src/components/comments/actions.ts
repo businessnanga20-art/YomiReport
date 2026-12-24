@@ -13,8 +13,8 @@ export type CommentView = { id: string; parentId: string | null; author: string;
 export type CommentsData = { comments: CommentView[]; people: Person[]; canModerate: boolean; isAdmin: boolean }
 
 function pageOf(projectId: string, t: CommentTarget) {
-  const path = { project: "tableaux-de-bord", dashboard: `tableaux-de-bord/${t.id}`, report: "rapports", story: `recits/${t.id}` }[t.type]
-  return `/projets/${projectId}/${path}?commentaires=${t.id}`
+  const path = { project: "", dashboard: `tableaux-de-bord/${t.id}`, report: "rapports", story: `recits/${t.id}` }[t.type]
+  return `/projets/${projectId}${path && `/${path}`}?commentaires=${t.id}`
 }
 
 export async function loadCommentsAction(projectId: string, target: CommentTarget): Promise<ActionResult<CommentsData>> {

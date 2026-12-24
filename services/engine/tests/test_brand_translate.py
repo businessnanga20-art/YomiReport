@@ -25,6 +25,8 @@ def test_footer_cannot_escape_the_css_string():
     css = doc.footer_css
     assert css[0] == css[-1] == '"' and '"' not in css[1:-1]
     assert not set("<>;}") & set(css)
+    doc.footer = "à b"
+    assert doc.footer_css == '"\\e0  b"'  # l'espace qui ferme le code ne mange pas celui du texte
     doc.footer = None
     assert "avec YomiReport" in doc.footer_css
 

@@ -33,7 +33,7 @@ export function loose(client: unknown): LooseClient {
   return client as LooseClient
 }
 
-/** Tables exportées (métadonnées). Les secrets (jetons de partage, Kobo, invitations) sont exclus. */
+/** Tables exportées (métadonnées). Les secrets (jetons de partage, connexions, Kobo, invitations) sont exclus. */
 export const EXPORT_TABLES: { table: string; file: string; columns?: string }[] = [
   { table: "projects", file: "projets" },
   { table: "datasets", file: "jeux_de_donnees" },
@@ -49,6 +49,14 @@ export const EXPORT_TABLES: { table: string; file: string; columns?: string }[] 
   { table: "alert_events", file: "alertes_declenchees" },
   { table: "dashboards", file: "tableaux_de_bord" },
   { table: "dashboard_widgets", file: "widgets" },
+  { table: "dashboard_versions", file: "versions_tableaux_de_bord" },
+  { table: "stories", file: "recits" },
+  { table: "comments", file: "commentaires" },
+  { table: "automations", file: "taches" },
+  { table: "automation_runs", file: "taches_executions" },
+  { table: "agents", file: "agents" },
+  { table: "context_entries", file: "contexte_metier" },
+  { table: "connections", file: "connexions", columns: "id, kind, name, created_by, created_at, updated_at" },
   { table: "reports", file: "rapports" },
   { table: "missions", file: "assistant_questions" },
   { table: "subscriptions", file: "abonnement" },

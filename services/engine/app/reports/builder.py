@@ -299,7 +299,7 @@ class ReportDocument:
     def footer_css(self) -> str:
         """Pied de page comme chaîne CSS : tout caractère spécial devient un code, rien ne s'échappe."""
         text = self.footer or "Généré avec YomiReport"
-        return '"' + "".join(c if c.isascii() and (c.isalnum() or c == " ") else f"\\{ord(c):06x}" for c in text) + '"'
+        return '"' + "".join(c if c.isascii() and (c.isalnum() or c == " ") else f"\\{ord(c):x} " for c in text) + '"'
 
     @property
     def generated_label(self) -> str:
