@@ -32,3 +32,10 @@ cryptography>=43
 
 # IA
 anthropic>=0.40
+
+# Bases de données externes (pilotes en Python pur)
+pg8000>=1.31
+pymysql>=1.1
+python-tds>=1.16
+pyopenssl>=24
+certifi

@@ -38,6 +38,8 @@ def _handlers() -> dict[str, Callable[[JobContext], dict[str, Any] | None]]:
         ("app.jobs.report_job", "run_report_job", "report"),
         ("app.jobs.kobo_job", "run_kobo_job", "kobo_sync"),
         ("app.jobs.sheet_job", "run_sheet_job", "sheet_sync"),
+        ("app.jobs.source_job", "run_source_job", "source_sync"),
+        ("app.jobs.automation_job", "run_automation_job", "automation_run"),
         ("app.jobs.alert_job", "run_alert_job", "alert_check"),
         ("app.jobs.mission_job", "run_mission_job", "mission"),
     ]:

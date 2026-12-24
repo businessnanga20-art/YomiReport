@@ -17,6 +17,7 @@ from app.alerts import AlertRule, evaluate_alert
 from app.analysis.plan import PlanError
 from app.datastore import ensure_local
 from app.jobs.context import JobContext
+from app.jobs.notify import notify
 
 log = logging.getLogger("yomireport.alerts")
 
@@ -116,6 +117,8 @@ def _check(ctx: JobContext, alert: dict[str, Any], indicator: dict[str, Any], pa
             },
             returning=False,
         )
+        href = f"/projets/{alert['project_id']}/alertes"
+        notify(ctx, alert["project_id"], "alerte", f"Alerte : {indicator['name']}", res["message"], href)
     ctx.supa.update(
         "alerts",
         match,

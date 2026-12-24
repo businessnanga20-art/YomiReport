@@ -46,12 +46,12 @@ def encrypt_token(token: str, organization_id: str, *, key_b64: str | None = Non
 
 def decrypt_token(blob: str, organization_id: str, *, key_b64: str | None = None) -> str:
     if not blob or not blob.startswith(PREFIX):
-        raise CryptoError("Le jeton KoboToolbox enregistré est illisible : reconnectez le compte.")
+        raise CryptoError("Le secret enregistré est illisible : reconnectez le compte.")
     try:
         data = base64.urlsafe_b64decode(blob[len(PREFIX) :].encode())
         plain = AESGCM(_key(key_b64)).decrypt(data[:12], data[12:], organization_id.encode())
     except (InvalidTag, binascii.Error, ValueError) as exc:
         raise CryptoError(
-            "Le jeton KoboToolbox enregistré ne peut pas être déchiffré : reconnectez le compte."
+            "Le secret enregistré ne peut pas être déchiffré : reconnectez le compte."
         ) from exc
     return plain.decode()

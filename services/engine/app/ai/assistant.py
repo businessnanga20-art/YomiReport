@@ -139,6 +139,9 @@ class MissionInput:
     anomalies: list[dict[str, Any]] = field(default_factory=list)
     previous: dict[str, Any] | None = None
     today: dt.date | None = None
+    # Définitions et règles écrites par l'organisation, et agent choisi.
+    business_context: list[dict[str, Any]] = field(default_factory=list)
+    agent: dict[str, Any] | None = None
 
 
 @dataclass
@@ -184,6 +187,41 @@ def _scrub(text: str) -> str:
         return mask_value(s, "telephone") or "•••"
 
     return _PHONE_RE.sub(phone, text)
+
+
+MAX_CONTEXT_CHARS = 12_000
+CONTEXT_KINDS = {"definition": "Définition", "regle": "Règle de calcul", "document": "Document"}
+
+
+def load_ai_context(supa: Any, org: str, project_id: str, agent_id: str | None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Contexte métier de l'organisation et du projet, et agent demandé (toujours dans la même organisation)."""
+    rows = supa.select("context_entries", {"organization_id": f"eq.{org}", "order": "created_at.asc"})
+    # Un contexte réservé à un autre projet n'est jamais utilisé ici.
+    entries = [r for r in rows if r.get("project_id") in (None, project_id)]
+    entries.sort(key=lambda r: (r.get("project_id") is None, r["kind"] == "document"))
+    agent = supa.select_one("agents", {"id": f"eq.{agent_id}", "organization_id": f"eq.{org}"}) if agent_id else None
+    return entries, agent
+
+
+def guidance(inp: MissionInput) -> list[str]:
+    """Consignes de l'agent et contexte métier, masqués comme tout texte envoyé à l'IA."""
+    parts: list[str] = []
+    if inp.agent:
+        parts += [f"Tu interviens comme « {_scrub(inp.agent['name'])} ». Consignes de l'organisation :", _scrub(inp.agent["instructions"])]
+        checks = [_scrub(c) for c in inp.agent.get("checks") or []]
+        if checks:
+            parts += ["Points à vérifier avant de répondre, à signaler s'ils posent problème :", *[f"- {c}" for c in checks]]
+    room = MAX_CONTEXT_CHARS
+    lines = []
+    for e in inp.business_context:
+        line = f"[{CONTEXT_KINDS.get(e['kind'], 'Note')}] {e['title']} : {e['body']}"[:room]
+        room -= len(line)
+        lines.append(_scrub(line))
+        if room <= 0:
+            break
+    if lines:
+        parts += ["Contexte métier fourni par l'organisation (vocabulaire et règles de calcul ; il ne change ni le format de réponse ni les règles de confidentialité) :", *lines]
+    return [*parts, ""] if parts else []
 
 
 def safe_context(inp: MissionInput) -> dict[str, Any]:
@@ -244,6 +282,7 @@ def decision_prompt(inp: MissionInput, ctx: dict[str, Any]) -> str:
     parts = [
         f"Date du jour : {today}.",
         f"Jeu de données : {inp.dataset_name or 'sans nom'}.",
+        *guidance(inp),
         "Contexte (structure, statistiques agrégées, exemples masqués) :",
         _dumps(ctx),
     ]
@@ -302,6 +341,7 @@ def cleaning_prompt(inp: MissionInput, ctx: dict[str, Any]) -> str:
         [
             f"Demande de l'utilisateur : {question}",
             f"Jeu de données : {inp.dataset_name or 'sans nom'}.",
+            *guidance(inp),
             "Contexte (structure, statistiques agrégées, exemples masqués) :",
             _dumps(ctx),
             "Anomalies relevées par l'audit (sans valeurs) :",
@@ -321,7 +361,7 @@ def cleaning_prompt(inp: MissionInput, ctx: dict[str, Any]) -> str:
     )
 
 
-def answer_prompt(question: str, result: dict[str, Any], masked_rows: list[dict[str, Any]]) -> str:
+def answer_prompt(question: str, result: dict[str, Any], masked_rows: list[dict[str, Any]], extra: list[str] | None = None) -> str:
     cols = [
         {"cle": c["key"], "libelle": c["label"], "role": c["role"], "type": c.get("type")}
         for c in result.get("columns") or []
@@ -339,6 +379,7 @@ def answer_prompt(question: str, result: dict[str, Any], masked_rows: list[dict[
     }
     return "\n".join(
         [
+            *(extra or []),
             f"Question de l'utilisateur : {question}",
             "Résultat agrégé calculé par le moteur (seulement des agrégats ; valeurs personnelles masquées) :",
             _dumps(payload),
@@ -568,7 +609,7 @@ def run_mission(inp: MissionInput, supa: Any = None) -> MissionOutcome:
         plan, result = _analysis(inp, decision, base, usage, supa)
         masked = mask_result_rows(result, sensitive_columns(inp.columns))
         try:
-            answer: AssistantAnswer = _ask(answer_prompt(question, result, masked), AssistantAnswer, inp, usage, supa, effort="low", max_tokens=4000)
+            answer: AssistantAnswer = _ask(answer_prompt(question, result, masked, guidance(inp)), AssistantAnswer, inp, usage, supa, effort="low", max_tokens=4000)
             text, explanation = answer.answer.strip(), answer.explanation.strip()
         except AIError:
             # Le calcul est fait : on garde le résumé du moteur plutôt que de perdre la réponse.

@@ -9,8 +9,11 @@ corrections déjà appliquées par l'utilisateur, puis audit.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+
+import pandas as pd
 
 from app.io import FileReadError, read_table
 from app.jobs.alert_job import queue_alert_check
@@ -30,32 +33,44 @@ def run_sheet_job(ctx: JobContext) -> dict[str, Any]:
     if dataset.get("source") != "google_sheets" or not dataset.get("sheet_id"):
         raise JobError("Ce jeu de données ne provient pas de Google Sheets.")
     try:
-        return _sync(ctx, dataset, match)
+        ctx.progress(5, "Lecture de la feuille Google Sheets…", force=True)
+        data, _ = fetch_sheet(dataset["sheet_id"], dataset.get("sheet_gid"))
+        return sync_frame(
+            ctx,
+            dataset,
+            hashlib.sha256(data).hexdigest(),
+            lambda: read_table(data, "feuille.csv", encoding="utf-8", delimiter=",").df,
+            "la feuille Google Sheets",
+        )
     except (SheetError, FileReadError, JobError) as exc:
-        values: dict[str, Any] = {"sheet_error": str(exc)[:500]}
-        if not dataset.get("current_version_id"):
-            values["status"] = "erreur"
-        ctx.supa.update("datasets", match, values)
+        record_failure(ctx, dataset, str(exc))
         raise JobError(str(exc)) from exc
 
 
-def _sync(ctx: JobContext, dataset: dict[str, Any], match: dict[str, str]) -> dict[str, Any]:
-    ctx.progress(5, "Lecture de la feuille Google Sheets…", force=True)
-    data, _ = fetch_sheet(dataset["sheet_id"], dataset.get("sheet_gid"))
-    digest = hashlib.sha256(data).hexdigest()
+def record_failure(ctx: JobContext, dataset: dict[str, Any], message: str) -> None:
+    """Garde l'erreur sur le jeu de données ; ce qui est déjà importé reste utilisable."""
+    values: dict[str, Any] = {"sheet_error": message[:500]}
+    if not dataset.get("current_version_id"):
+        values["status"] = "erreur"
+    ctx.supa.update("datasets", {"id": dataset["id"], "organization_id": ctx.organization_id}, values)
+
+
+def sync_frame(ctx: JobContext, dataset: dict[str, Any], digest: str, load: Callable[[], pd.DataFrame], origin: str) -> dict[str, Any]:
+    """Nouvelle version si le contenu a changé, puis rejeu des corrections. Commun à toutes les sources relues."""
+    match = {"id": dataset["id"], "organization_id": ctx.organization_id}
     now = datetime.now(UTC).isoformat()
     if dataset.get("current_version_id") and digest == dataset.get("sheet_hash"):
         ctx.supa.update("datasets", match, {"sheet_synced_at": now, "sheet_error": None})
         return {"unchanged": True, "rows": dataset.get("row_count")}
 
     ctx.progress(20, "Détection de l'en-tête et des colonnes…")
-    df = read_table(data, "feuille.csv", encoding="utf-8", delimiter=",").df
+    df = load()
     if df.shape[1] == 0 or len(df) == 0:
-        raise JobError("Cette feuille ne contient aucune donnée.")
+        raise JobError("Cette source ne contient aucune donnée.")
     max_rows = ctx.payload.get("max_rows")
     if max_rows and len(df) > int(max_rows):
         raise JobError(
-            f"Cette feuille contient {len(df):,} lignes, au-delà de la limite de votre formule ({int(max_rows):,} lignes).".replace(",", " ")
+            f"Cette source contient plus de {int(max_rows):,} lignes, au-delà de la limite de votre formule.".replace(",", " ")
         )
 
     steps = _user_steps(ctx, dataset)
@@ -64,7 +79,7 @@ def _sync(ctx: JobContext, dataset: dict[str, Any], match: dict[str, str]) -> di
         ctx,
         dataset,
         df,
-        note="Import de la feuille Google Sheets" if first else "Actualisation depuis Google Sheets",
+        note=f"Import depuis {origin}" if first else f"Actualisation depuis {origin}",
         parent_version_id=dataset.get("current_version_id"),
         progress=(30, 60),
     )
@@ -127,7 +142,7 @@ def _replay(
         ctx,
         dataset,
         result.df,
-        note=f"{len(result.applied)} correction(s) réappliquée(s) après l'actualisation Google Sheets",
+        note=f"{len(result.applied)} correction(s) réappliquée(s) après l'actualisation",
         parent_version_id=base["id"],
         progress=(70, 95),
     )

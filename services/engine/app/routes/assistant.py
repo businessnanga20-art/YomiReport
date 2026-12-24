@@ -17,7 +17,7 @@ import pyarrow.parquet as pq
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.assistant import MissionInput, run_mission
+from app.ai.assistant import MissionInput, load_ai_context, run_mission
 from app.datastore import dumps, ensure_local
 from app.supa import Supa, SupabaseError, assert_org_path
 
@@ -46,6 +46,8 @@ class MissionIn(BaseModel):
     dataset_name: str | None = Field(default=None, max_length=300)
     domain: str | None = Field(default=None, max_length=60)
     previous: PreviousIn | None = None
+    project_id: str | None = Field(default=None, pattern=_UUID)
+    agent_id: str | None = Field(default=None, pattern=_UUID)
     today: dt.date | None = None
 
 
@@ -110,6 +112,11 @@ def mission(body: MissionIn) -> dict[str, Any]:
             path = ensure_local(supa, body.storage_path)
             columns = _load_columns(supa, org, body.version_id)
             anomalies = _load_anomalies(supa, org, body.version_id)
+            context, agent = (
+                load_ai_context(supa, org, body.project_id, body.agent_id)
+                if body.project_id
+                else ([], None)
+            )
         except SupabaseError as exc:
             log.error("Mission %s : chargement impossible : %s", body.mission_id, exc)
             message = "La version de données n'a pas pu être chargée. Réessayez dans un instant."
@@ -127,6 +134,8 @@ def mission(body: MissionIn) -> dict[str, Any]:
             anomalies=anomalies,
             previous=body.previous.model_dump() if body.previous else None,
             today=body.today,
+            business_context=context,
+            agent=agent,
         )
         outcome = run_mission(inp, supa=supa).to_dict()
         outcome["result_summary"] = {
