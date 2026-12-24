@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-import type { ChartType, ReportItem, WidgetConfig, WidgetPosition } from "@/components/analysis/types"
+import type { ChartType } from "@/components/analysis/types"
 import type { MissionView, Quota } from "@/components/assistant/types"
+import { addAnalysisToDashboard, addAnalysisToReport } from "@/lib/analysis-targets"
 import { type ActionResult, fail, translateError } from "@/lib/action-result"
 import { getAiQuota, loadMission } from "@/lib/assistant"
 import { requireOrg } from "@/lib/auth"
@@ -240,85 +241,18 @@ async function analysisMission(projectId: string, missionId: string) {
   }
 }
 
-const targetSchema = z.object({
-  targetId: uuid.nullable().optional(),
-  newName: z.string().trim().max(200, "Nom trop long (200 caractères maximum).").optional(),
-  title: nameSchema,
-})
-
 export async function addMissionToDashboardAction(
   projectId: string,
   missionId: string,
   input: unknown
 ): Promise<ActionResult<{ dashboardId: string; dashboardName: string }>> {
-  const parsed = targetSchema.safeParse(input)
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Requête invalide.")
   try {
     const { org, supabase, plan, datasetId, chart } = await analysisMission(projectId, missionId)
-    let dashboard: { id: string; name: string } | null = null
-    if (parsed.data.targetId) {
-      const { data } = await supabase
-        .from("dashboards")
-        .select("id, name")
-        .eq("id", parsed.data.targetId)
-        .eq("project_id", projectId)
-        .eq("organization_id", org.id)
-        .maybeSingle()
-      dashboard = data
-      if (!dashboard) return fail("Tableau de bord introuvable.")
-    } else {
-      const name = nameSchema.safeParse(parsed.data.newName ?? "")
-      if (!name.success) return fail("Donnez un nom au nouveau tableau de bord.")
-      const { data, error } = await supabase
-        .from("dashboards")
-        .insert({
-          organization_id: org.id,
-          project_id: projectId,
-          name: name.data,
-        })
-        .select("id, name")
-        .single()
-      if (error || !data) return fail(translateError(error?.message))
-      dashboard = data
-    }
-
-    const { data: widgets } = await supabase
-      .from("dashboard_widgets")
-      .select("position")
-      .eq("dashboard_id", dashboard.id)
-      .eq("organization_id", org.id)
-    const bottom = (widgets ?? []).reduce((max, w) => {
-      const p = (w.position ?? {}) as Partial<WidgetPosition>
-      return Math.max(max, (Number(p.y) || 0) + (Number(p.h) || 0))
-    }, 0)
-    const position: WidgetPosition = chart === "kpi" ? { x: 0, y: bottom, w: 3, h: 2 } : { x: 0, y: bottom, w: 6, h: 4 }
-    const config: WidgetConfig = {
-      title: parsed.data.title,
-      plan,
-      dataset_id: datasetId,
-      indicator_id: null,
-    }
-    const { error } = await supabase.from("dashboard_widgets").insert({
-      organization_id: org.id,
-      dashboard_id: dashboard.id,
-      type: chart,
-      config: config as unknown as NonNullable<Json>,
-      position: position as unknown as NonNullable<Json>,
-    })
-    if (error) return fail(translateError(error.message))
-    await supabase.rpc("log_activity", {
-      org_id: org.id,
-      action_name: "assistant.added_to_dashboard",
-      entity_name: "dashboards",
-      target_id: dashboard.id,
+    const target = await addAnalysisToDashboard({ orgId: org.id, supabase, projectId }, { plan, datasetId, chart }, input, {
+      action: "assistant.added_to_dashboard",
       extra: { mission_id: missionId },
     })
-    revalidatePath(`/projets/${projectId}`, "layout")
-    return {
-      ok: true,
-      data: { dashboardId: dashboard.id, dashboardName: dashboard.name },
-      message: `Ajouté au tableau de bord « ${dashboard.name} ».`,
-    }
+    return { ok: true, data: { dashboardId: target.id, dashboardName: target.name }, message: `Ajouté au tableau de bord « ${target.name} ».` }
   } catch (e) {
     return fail(message(e))
   }
@@ -329,72 +263,13 @@ export async function addMissionToReportAction(
   missionId: string,
   input: unknown
 ): Promise<ActionResult<{ reportId: string; reportName: string }>> {
-  const parsed = targetSchema.safeParse(input)
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Requête invalide.")
   try {
     const { org, supabase, plan, datasetId, chart, answer } = await analysisMission(projectId, missionId)
-    const item: ReportItem = {
-      id: crypto.randomUUID(),
-      title: parsed.data.title,
-      plan,
-      dataset_id: datasetId,
-      chart,
-      note: answer ?? null,
-    }
-    let report: { id: string; name: string }
-    if (parsed.data.targetId) {
-      const { data } = await supabase
-        .from("reports")
-        .select("id, name, config")
-        .eq("id", parsed.data.targetId)
-        .eq("project_id", projectId)
-        .eq("organization_id", org.id)
-        .maybeSingle()
-      if (!data) return fail("Rapport introuvable.")
-      const config = (data.config && typeof data.config === "object" && !Array.isArray(data.config) ? data.config : {}) as Record<string, unknown>
-      const items = Array.isArray(config.items) ? config.items : []
-      const { error } = await supabase
-        .from("reports")
-        .update({
-          config: {
-            ...config,
-            items: [...items, item],
-          } as unknown as NonNullable<Json>,
-        })
-        .eq("id", data.id)
-        .eq("organization_id", org.id)
-      if (error) return fail(translateError(error.message))
-      report = { id: data.id, name: data.name }
-    } else {
-      const name = nameSchema.safeParse(parsed.data.newName ?? "")
-      if (!name.success) return fail("Donnez un nom au nouveau rapport.")
-      const { data, error } = await supabase
-        .from("reports")
-        .insert({
-          organization_id: org.id,
-          project_id: projectId,
-          name: name.data,
-          type: "pdf",
-          config: { items: [item] } as unknown as NonNullable<Json>,
-        })
-        .select("id, name")
-        .single()
-      if (error || !data) return fail(translateError(error?.message))
-      report = data
-    }
-    await supabase.rpc("log_activity", {
-      org_id: org.id,
-      action_name: "assistant.added_to_report",
-      entity_name: "reports",
-      target_id: report.id,
+    const target = await addAnalysisToReport({ orgId: org.id, supabase, projectId }, { plan, datasetId, chart, note: answer }, input, {
+      action: "assistant.added_to_report",
       extra: { mission_id: missionId },
     })
-    revalidatePath(`/projets/${projectId}`, "layout")
-    return {
-      ok: true,
-      data: { reportId: report.id, reportName: report.name },
-      message: `Ajouté au rapport « ${report.name} ».`,
-    }
+    return { ok: true, data: { reportId: target.id, reportName: target.name }, message: `Ajouté au rapport « ${target.name} ».` }
   } catch (e) {
     return fail(message(e))
   }

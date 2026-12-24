@@ -87,6 +87,7 @@ TYPE_LABELS = {
 KIND_TITLES = {
     "pdf": "Rapport d'activité",
     "excel": "Rapport Excel",
+    "presentation": "Présentation",
     "audit": "Rapport d'audit de la qualité des données",
 }
 

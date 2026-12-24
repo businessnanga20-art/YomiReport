@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
-import { BookmarkIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, ShieldCheckIcon } from "lucide-react"
+import { BookmarkIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, ShieldCheckIcon, PresentationIcon } from "lucide-react"
 
 import { PageHeader } from "@/components/app-shell/app-shell"
 import { PageSkeleton } from "@/components/app-shell/app-shell-skeleton"
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Rapports" }
 
-const ICONS = { pdf: FileTextIcon, excel: FileSpreadsheetIcon, audit: ShieldCheckIcon }
+const ICONS = { pdf: FileTextIcon, excel: FileSpreadsheetIcon, presentation: PresentationIcon, audit: ShieldCheckIcon }
 
 async function ReportsContent() {
   const { reports } = await listOrgReports()

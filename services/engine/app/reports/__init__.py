@@ -10,6 +10,7 @@ from app.reports.builder import (
 from app.reports.commentary import ai_context, auto_commentary, draft_commentary
 from app.reports.excel import build_workbook
 from app.reports.pdf import PdfUnavailable, render_html, render_pdf
+from app.reports.pptx import build_presentation
 
 __all__ = [
     "Commentary",
@@ -20,6 +21,7 @@ __all__ = [
     "ai_context",
     "auto_commentary",
     "build_document",
+    "build_presentation",
     "build_workbook",
     "draft_commentary",
     "render_html",

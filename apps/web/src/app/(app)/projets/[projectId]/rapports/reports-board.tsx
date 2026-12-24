@@ -98,7 +98,7 @@ export function ReportsBoard({
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Rapports</h2>
           <p className="text-sm text-muted-foreground">
-            Rapports PDF et Excel prêts à présenter, rapports d&apos;audit de qualité et modèles regénérables en un clic.
+            Rapports PDF, Excel et PowerPoint prêts à présenter, rapports d&apos;audit de qualité et modèles regénérables en un clic.
           </p>
         </div>
         {reports.length > 0 && newButton}
@@ -110,7 +110,7 @@ export function ReportsBoard({
           title="Aucun rapport pour ce projet"
           description={
             editable
-              ? "Créez un rapport PDF ou Excel à partir de vos indicateurs et tableaux de bord, ou un rapport d'audit de la qualité des données."
+              ? "Créez un rapport PDF, Excel ou PowerPoint à partir de vos indicateurs et tableaux de bord, ou un rapport d'audit de la qualité des données."
               : "Les rapports créés par votre équipe apparaîtront ici et pourront être téléchargés."
           }
           action={newButton ?? undefined}

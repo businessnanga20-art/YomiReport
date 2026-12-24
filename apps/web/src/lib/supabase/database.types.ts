@@ -118,6 +118,161 @@ export type Database = {
           },
         ]
       }
+      alert_events: {
+        Row: {
+          alert_id: string
+          created_at: string
+          id: string
+          message: string
+          organization_id: string
+          period_label: string | null
+          project_id: string
+          read_at: string | null
+          updated_at: string
+          value: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          alert_id: string
+          created_at?: string
+          id?: string
+          message: string
+          organization_id: string
+          period_label?: string | null
+          project_id: string
+          read_at?: string | null
+          updated_at?: string
+          value?: number | null
+        }
+        Update: {
+          alert_id?: string
+          created_at?: string
+          id?: string
+          message?: string
+          organization_id?: string
+          period_label?: string | null
+          project_id?: string
+          read_at?: string | null
+          updated_at?: string
+          value?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alert_events_alert_id_organization_id_fkey"
+            columns: ["alert_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "alerts"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "alert_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alert_events_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      alerts: {
+        Row: {
+          active: boolean
+          condition: string
+          created_at: string
+          created_by: string | null
+          date_column: string | null
+          granularity: string | null
+          id: string
+          indicator_id: string
+          last_checked_at: string | null
+          last_message: string | null
+          last_period: string | null
+          last_value: number | null
+          name: string
+          organization_id: string
+          project_id: string
+          state: string
+          threshold: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          condition: string
+          created_at?: string
+          created_by?: string | null
+          date_column?: string | null
+          granularity?: string | null
+          id?: string
+          indicator_id: string
+          last_checked_at?: string | null
+          last_message?: string | null
+          last_period?: string | null
+          last_value?: number | null
+          name: string
+          organization_id: string
+          project_id: string
+          state?: string
+          threshold?: number | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          condition?: string
+          created_at?: string
+          created_by?: string | null
+          date_column?: string | null
+          granularity?: string | null
+          id?: string
+          indicator_id?: string
+          last_checked_at?: string | null
+          last_message?: string | null
+          last_period?: string | null
+          last_value?: number | null
+          name?: string
+          organization_id?: string
+          project_id?: string
+          state?: string
+          threshold?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alerts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerts_indicator_id_organization_id_fkey"
+            columns: ["indicator_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "indicators"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "alerts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerts_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       announcements: {
         Row: {
           active: boolean
@@ -616,7 +771,14 @@ export type Database = {
           project_id: string
           quality_score: number | null
           row_count: number | null
+          sheet_auto: boolean
+          sheet_base_version_id: string | null
+          sheet_error: string | null
+          sheet_gid: string | null
+          sheet_hash: string | null
+          sheet_id: string | null
           sheet_name: string | null
+          sheet_synced_at: string | null
           source: string
           source_file_name: string | null
           status: string
@@ -640,7 +802,14 @@ export type Database = {
           project_id: string
           quality_score?: number | null
           row_count?: number | null
+          sheet_auto?: boolean
+          sheet_base_version_id?: string | null
+          sheet_error?: string | null
+          sheet_gid?: string | null
+          sheet_hash?: string | null
+          sheet_id?: string | null
           sheet_name?: string | null
+          sheet_synced_at?: string | null
           source?: string
           source_file_name?: string | null
           status?: string
@@ -663,7 +832,14 @@ export type Database = {
           project_id?: string
           quality_score?: number | null
           row_count?: number | null
+          sheet_auto?: boolean
+          sheet_base_version_id?: string | null
+          sheet_error?: string | null
+          sheet_gid?: string | null
+          sheet_hash?: string | null
+          sheet_id?: string | null
           sheet_name?: string | null
+          sheet_synced_at?: string | null
           source?: string
           source_file_name?: string | null
           status?: string

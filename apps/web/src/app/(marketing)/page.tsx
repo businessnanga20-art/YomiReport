@@ -43,7 +43,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 const HOME_DESCRIPTION =
-  "Déposez vos données. Recevez un fichier propre, vos indicateurs et votre rapport, en quelques minutes. Audit exhaustif, corrections guidées, tableaux de bord et rapports PDF / Excel. Hébergé en Europe."
+  "Déposez vos données. Recevez un fichier propre, vos indicateurs et votre rapport, en quelques minutes. Audit exhaustif, corrections guidées, tableaux de bord et rapports PDF, Excel et PowerPoint. Hébergé en Europe."
 
 export const metadata: Metadata = {
   ...publicPageMetadata({
@@ -74,7 +74,7 @@ const DOMAINS = [
 const FAQ = [
   {
     q: "Quels fichiers puis-je importer ?",
-    a: "Des fichiers Excel (.xlsx, .xls), CSV, TSV ou texte délimité, jusqu'à 50 Mo. L'encodage, le séparateur et la ligne d'en-tête sont détectés automatiquement. Les formules Pro et Équipe se connectent aussi directement à KoboToolbox.",
+    a: "Des fichiers Excel (.xlsx, .xls), CSV, TSV ou texte délimité, jusqu'à 50 Mo. L'encodage, le séparateur et la ligne d'en-tête sont détectés automatiquement. Vous pouvez aussi connecter une feuille Google Sheets partagée par lien. Les formules Pro et Équipe se connectent aussi directement à KoboToolbox.",
   },
   {
     q: "YomiReport modifie-t-il mes données sans me demander ?",
@@ -174,7 +174,7 @@ export default function HomePage() {
         <div className="border-y bg-card/40">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-10 gap-y-3 px-5 py-5 text-sm text-muted-foreground sm:px-8">
             <span className="text-xs font-medium tracking-wider uppercase">Importez depuis</span>
-            {["Excel .xlsx / .xls", "CSV et TSV", "Texte délimité", "KoboToolbox"].map((f) => (
+            {["Excel .xlsx / .xls", "CSV et TSV", "Texte délimité", "KoboToolbox", "Google Sheets"].map((f) => (
               <span key={f} className="inline-flex items-center gap-2 font-medium text-foreground/80">
                 <FileSpreadsheetIcon className="size-4 text-brand-accent" />
                 {f}
@@ -279,7 +279,7 @@ export default function HomePage() {
             {
               icon: UploadIcon,
               title: "Déposez",
-              text: "Glissez votre fichier Excel ou CSV, ou connectez KoboToolbox. L'audit démarre automatiquement.",
+              text: "Glissez votre fichier Excel ou CSV, ou connectez KoboToolbox ou Google Sheets. L'audit démarre automatiquement.",
             },
             {
               icon: WandSparklesIcon,
@@ -289,7 +289,7 @@ export default function HomePage() {
             {
               icon: FileSpreadsheetIcon,
               title: "Recevez",
-              text: "Téléchargez le fichier propre, vos tableaux de bord et votre rapport PDF ou Excel.",
+              text: "Téléchargez le fichier propre, vos tableaux de bord et votre rapport PDF, Excel ou PowerPoint.",
             },
           ].map((s, i) => (
             <li key={s.title} className="relative flex flex-col items-center text-center">

@@ -9,6 +9,7 @@ from typing import Any
 
 from app.config import get_settings
 from app.datastore import load_version
+from app.jobs.alert_job import queue_alert_check
 from app.jobs.context import JobContext, JobError
 from app.jobs.versions import create_version
 from app.transforms import apply_recipe, normalize_step
@@ -88,7 +89,7 @@ def run_transform_job(ctx: JobContext) -> dict[str, Any]:
 
     ctx.progress(90, "Enregistrement de l'historique…")
     history = []
-    for item in result.applied:
+    for order, item in enumerate(result.applied):
         step = steps[item["index"]]
         history.append(
             {
@@ -97,7 +98,7 @@ def run_transform_job(ctx: JobContext) -> dict[str, Any]:
                 "from_version_id": from_version_id,
                 "to_version_id": new_version["id"],
                 "operation": step["op"],
-                "params": {**step["params"], "_description": item["description"]},
+                "params": {**step["params"], "_description": item["description"], "_order": order},
                 "rows_affected": int(item.get("rows_affected") or 0),
                 "applied_by": ctx.job.get("created_by"),
             }
@@ -112,6 +113,7 @@ def run_transform_job(ctx: JobContext) -> dict[str, Any]:
 
     ctx.progress(95, "Relance de l'audit…", force=True)
     audit_job = ctx.enqueue("audit", {"dataset_id": dataset_id, "version_id": new_version["id"]})
+    queue_alert_check(ctx, dataset)
     return {
         "version_id": new_version["id"],
         "applied": result.applied,

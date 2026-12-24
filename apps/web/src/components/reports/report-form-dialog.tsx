@@ -19,6 +19,7 @@ import {
   type NamedOption,
   REPORT_KIND_HINTS,
   REPORT_KIND_LABELS,
+  REPORT_KINDS,
   type ReportKind,
   type ReportPeriod,
   type ReportSummary,
@@ -27,7 +28,7 @@ import {
 const formSchema = z
   .object({
     name: z.string().trim().min(1, "Donnez un nom au rapport.").max(200, "200 caractères au maximum."),
-    type: z.enum(["pdf", "excel", "audit"]),
+    type: z.enum(REPORT_KINDS),
     dataset_id: z.string(),
     subtitle: z.string().max(200, "200 caractères au maximum."),
     period: z.object({
@@ -159,8 +160,8 @@ export function ReportFormDialog({
         <form onSubmit={onSubmit} noValidate className="space-y-5">
           <FormAlert message={formError} />
 
-          <div role="radiogroup" aria-label="Type de rapport" className="grid gap-2 sm:grid-cols-3">
-            {(["pdf", "excel", "audit"] as const).map((k) => (
+          <div role="radiogroup" aria-label="Type de rapport" className="grid gap-2 sm:grid-cols-2">
+            {REPORT_KINDS.map((k) => (
               <label
                 key={k}
                 className={cn(
@@ -274,10 +275,12 @@ export function ReportFormDialog({
                 Qualité des données (score et principales corrections)
               </label>
             )}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-primary" {...form.register("include_dictionary")} />
-              Dictionnaire des données en annexe
-            </label>
+            {type !== "presentation" && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4 accent-primary" {...form.register("include_dictionary")} />
+                Dictionnaire des données en annexe
+              </label>
+            )}
             {type === "excel" && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" className="size-4 accent-primary" {...form.register("include_data")} />

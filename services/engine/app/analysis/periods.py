@@ -163,3 +163,40 @@ def bucket_label(bucket: str, key: str | None) -> str | None:
     except (ValueError, IndexError):
         return key
     return key
+
+
+# --------------------------------------------------------------------------- séries temporelles
+
+
+def bucket_range(d: dt.date, unit: str) -> DateRange:
+    """Jour, semaine (lundi–dimanche), mois, trimestre… contenant ``d``."""
+    if unit == "day":
+        return DateRange(d, d)
+    if unit == "week":
+        monday = d - dt.timedelta(days=d.weekday())
+        return DateRange(monday, monday + dt.timedelta(days=6))
+    return unit_range(d, unit)
+
+
+def bucket_key(r: DateRange, unit: str) -> str:
+    d = r.start
+    if unit == "day":
+        return d.isoformat()
+    if unit == "week":
+        iso = d.isocalendar()
+        return f"{iso.year}-W{iso.week:02d}"
+    if unit == "month":
+        return f"{d.year}-{d.month:02d}"
+    if unit == "quarter":
+        return f"{d.year}-T{(d.month - 1) // 3 + 1}"
+    if unit == "semester":
+        return f"{d.year}-S{1 if d.month <= 6 else 2}"
+    return str(d.year)
+
+
+def next_bucket(r: DateRange, unit: str) -> DateRange:
+    return bucket_range(r.end + dt.timedelta(days=1), unit)
+
+
+def previous_bucket(r: DateRange, unit: str) -> DateRange:
+    return bucket_range(r.start - dt.timedelta(days=1), unit)

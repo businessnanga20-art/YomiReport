@@ -1,15 +1,17 @@
 import "server-only"
 
 import type { ReportItem } from "@/components/analysis/types"
-import type {
-  DatasetOption,
-  NamedOption,
-  ReportCommentary,
-  ReportConfig,
-  ReportHistoryEntry,
-  ReportKind,
-  ReportPeriod,
-  ReportSummary,
+import {
+  type DatasetOption,
+  type NamedOption,
+  REPORT_KINDS,
+  type ReportCommentary,
+  type ReportConfig,
+  type ReportHistoryEntry,
+  type ReportKind,
+  type ReportPeriod,
+  type ReportSummary,
+  fileExtension,
 } from "@/components/reports/types"
 import { requireOrg } from "@/lib/auth"
 import { getProject } from "@/lib/projects"
@@ -71,11 +73,15 @@ type ReportRow = {
   project_id: string
 }
 
+export function toReportKind(type: string): ReportKind {
+  return REPORT_KINDS.find((k) => k === type) ?? "pdf"
+}
+
 export function toSummary(row: ReportRow): ReportSummary {
   return {
     id: row.id,
     name: row.name,
-    type: (["pdf", "excel", "audit"].includes(row.type) ? row.type : "pdf") as ReportKind,
+    type: toReportKind(row.type),
     template: row.template,
     config: parseConfig(row.config),
     lastFilePath: row.last_file_path,
@@ -200,5 +206,5 @@ export function reportFileName(name: string, kind: ReportKind, generatedAt: stri
       .replace(/^_|_$/g, "")
       .slice(0, 80) || "rapport"
   const date = generatedAt ? generatedAt.slice(0, 10) : ""
-  return `${base}${date ? `_${date}` : ""}.${kind === "excel" ? "xlsx" : "pdf"}`
+  return `${base}${date ? `_${date}` : ""}.${fileExtension(kind)}`
 }

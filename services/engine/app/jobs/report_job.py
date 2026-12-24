@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Génération d'un rapport (section 8) : PDF d'activité, classeur Excel ou PDF d'audit.
+"""Génération d'un rapport (section 8) : PDF d'activité, classeur Excel, présentation PowerPoint ou PDF d'audit.
 
 Charge utile de la tâche (``jobs.payload``) :
 
@@ -25,6 +25,7 @@ BUCKET = "reports"
 MAX_HISTORY = 12
 MIME = {
     "pdf": "application/pdf",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 
@@ -92,6 +93,11 @@ def run_report_job(ctx: JobContext) -> dict[str, Any]:
             data = load_version(ctx.supa, loaded.data_storage_path)
         ctx.progress(88, "Mise en forme du classeur Excel…", force=True)
         content, ext = build_workbook(doc, data, loaded.logo), "xlsx"
+    elif kind == "presentation":
+        from app.reports.pptx import build_presentation
+
+        ctx.progress(85, "Création des diapositives…", force=True)
+        content, ext = build_presentation(doc), "pptx"
     else:
         from app.reports.pdf import PdfUnavailable, render_pdf
 

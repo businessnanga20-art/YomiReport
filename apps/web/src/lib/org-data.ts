@@ -45,6 +45,8 @@ export const EXPORT_TABLES: { table: string; file: string; columns?: string }[] 
   { table: "recipes", file: "recettes" },
   { table: "transform_steps", file: "etapes_de_correction" },
   { table: "indicators", file: "indicateurs" },
+  { table: "alerts", file: "alertes" },
+  { table: "alert_events", file: "alertes_declenchees" },
   { table: "dashboards", file: "tableaux_de_bord" },
   { table: "dashboard_widgets", file: "widgets" },
   { table: "reports", file: "rapports" },

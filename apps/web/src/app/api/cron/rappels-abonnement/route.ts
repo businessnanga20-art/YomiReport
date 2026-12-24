@@ -1,8 +1,8 @@
-import { timingSafeEqual } from "node:crypto"
 import { type NextRequest, NextResponse } from "next/server"
 
 import { formatDate } from "@/lib/format"
 import { notifyOrgAdmins } from "@/lib/invoices"
+import { cronAuthorized } from "@/lib/cron"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { siteUrl } from "@/lib/supabase/env"
 
@@ -16,21 +16,10 @@ import { siteUrl } from "@/lib/supabase/env"
  * l'en-tête « Authorization: Bearer <secret> » (format des tâches planifiées
  * Vercel) ou « x-cron-secret ». Sans secret configuré, la route est fermée.
  */
-function authorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET
-  if (!secret || secret.length < 16) return false
-  const header = request.headers.get("authorization")
-  const given = header?.startsWith("Bearer ") ? header.slice(7) : request.headers.get("x-cron-secret")
-  if (!given) return false
-  const a = Buffer.from(given)
-  const b = Buffer.from(secret)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
 const DAY = 24 * 60 * 60 * 1000
 
 async function run(request: NextRequest) {
-  if (!authorized(request)) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ ok: false, message: "Accès refusé." }, { status: 401 })
   }
 

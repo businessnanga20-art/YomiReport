@@ -2,17 +2,21 @@ import type { ReportItem } from "@/components/analysis/types"
 
 /** Types partagés navigateur / serveur des rapports (table `reports`, colonne `config`). */
 
-export type ReportKind = "pdf" | "excel" | "audit"
+export type ReportKind = "pdf" | "excel" | "presentation" | "audit"
+
+export const REPORT_KINDS = ["pdf", "excel", "presentation", "audit"] as const satisfies readonly ReportKind[]
 
 export const REPORT_KIND_LABELS: Record<ReportKind, string> = {
   pdf: "PDF",
   excel: "Excel",
+  presentation: "PowerPoint",
   audit: "Audit (PDF)",
 }
 
 export const REPORT_KIND_HINTS: Record<ReportKind, string> = {
   pdf: "Rapport mis en page pour un directeur ou un bailleur : indicateurs, graphiques, commentaires, qualité.",
   excel: "Classeur structuré : synthèse, feuilles d'indicateurs avec graphiques, données propres, dictionnaire.",
+  presentation: "Diapositives prêtes à présenter : graphiques modifiables dans PowerPoint et notes pour l'orateur.",
   audit: "Rapport dédié à la qualité : score, anomalies, corrections appliquées, étapes restantes.",
 }
 
@@ -103,6 +107,6 @@ export function periodLabel(period: ReportPeriod | null | undefined): string {
   return "Toutes les dates"
 }
 
-export function fileExtension(kind: ReportKind): "pdf" | "xlsx" {
-  return kind === "excel" ? "xlsx" : "pdf"
+export function fileExtension(kind: ReportKind): "pdf" | "xlsx" | "pptx" {
+  return kind === "excel" ? "xlsx" : kind === "presentation" ? "pptx" : "pdf"
 }

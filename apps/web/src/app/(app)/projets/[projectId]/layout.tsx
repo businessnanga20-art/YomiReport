@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getProject } from "@/lib/projects"
 import { canEdit } from "@/lib/roles"
+import { createClient } from "@/lib/supabase/server"
 import { domainLabel } from "@/lib/validation"
 import { ProjectMenu } from "../project-menu"
 import { ProjectTabs } from "./project-tabs"
@@ -21,6 +22,12 @@ export async function generateMetadata({ params }: LayoutProps<"/projets/[projec
 async function ProjectHeader({ params }: { params: LayoutProps<"/projets/[projectId]">["params"] }) {
   const { projectId } = await params
   const { project, role } = await getProject(projectId)
+  const supabase = await createClient()
+  const { count: unreadAlerts } = await supabase
+    .from("alert_events")
+    .select("id", { count: "exact", head: true })
+    .eq("project_id", project.id)
+    .is("read_at", null)
 
   return (
     <div className="space-y-4">
@@ -50,7 +57,7 @@ async function ProjectHeader({ params }: { params: LayoutProps<"/projets/[projec
           />
         )}
       </div>
-      <ProjectTabs projectId={project.id} role={role} />
+      <ProjectTabs projectId={project.id} role={role} unreadAlerts={unreadAlerts ?? 0} />
     </div>
   )
 }

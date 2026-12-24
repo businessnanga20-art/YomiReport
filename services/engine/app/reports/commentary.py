@@ -62,9 +62,9 @@ def auto_commentary(doc: ReportDocument) -> Commentary:
     """Synthèse déterministe en français, utilisée quand l'IA n'est pas disponible."""
     parts: list[str] = []
     what = "Ce rapport d'audit" if doc.kind == "audit" else "Ce rapport"
-    src = f" le jeu de données « {doc.dataset_name} »" if doc.dataset_name else " vos données"
+    src = f"u jeu de données « {doc.dataset_name} »" if doc.dataset_name else "e vos données"
     when = f" sur la période {doc.period_label}" if doc.period_label else ""
-    parts.append(f"{what} présente l'analyse de{src}{when}.")
+    parts.append(f"{what} présente l'analyse d{src}{when}.")
     valid = [k for k in doc.kpis if not k.error and k.value is not None]
     if valid:
         parts.append(
@@ -93,7 +93,7 @@ def auto_commentary(doc: ReportDocument) -> Commentary:
             elif k.pct <= -0.05:
                 attention.append(f"{k.name} en baisse de {fmt_number(-k.pct, 'percent')} par rapport à la période précédente ({k.previous_text} → {k.value_text}).")
     for s in analyses:
-        if s.summary and len(strengths) < MAX_LINES:
+        if s.summary and s.summary not in strengths and len(strengths) < MAX_LINES:
             strengths.append(s.summary)
     q = doc.quality
     if q and q.score is not None:

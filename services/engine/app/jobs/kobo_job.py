@@ -18,6 +18,7 @@ from typing import Any
 
 import pandas as pd
 
+from app.jobs.alert_job import queue_alert_check
 from app.jobs.context import JobContext, JobError
 from app.jobs.versions import create_version
 from app.kobo import CryptoError, KoboClient, KoboError, KoboTable, build_tables, decrypt_token
@@ -171,6 +172,7 @@ def _sync(
         audit_jobs.append(
             ctx.enqueue("audit", {"dataset_id": ds["id"], "version_id": final_version["id"]})
         )
+        queue_alert_check(ctx, ds)
         results.append(
             {
                 "dataset_id": ds["id"],

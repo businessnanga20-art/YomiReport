@@ -1,7 +1,7 @@
-import { timingSafeEqual } from "node:crypto"
 import { type NextRequest, NextResponse } from "next/server"
 
 import { listExpiredRawFiles } from "@/lib/org-data"
+import { cronAuthorized } from "@/lib/cron"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
@@ -16,17 +16,6 @@ import { createAdminClient } from "@/lib/supabase/admin"
  *
  * Sécurité : même secret partagé CRON_SECRET que les rappels d'abonnement.
  */
-function authorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET
-  if (!secret || secret.length < 16) return false
-  const header = request.headers.get("authorization")
-  const given = header?.startsWith("Bearer ") ? header.slice(7) : request.headers.get("x-cron-secret")
-  if (!given) return false
-  const a = Buffer.from(given)
-  const b = Buffer.from(secret)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
 export const maxDuration = 300
 
 const BATCH = 500
@@ -34,7 +23,7 @@ const MAX_BATCHES = 20
 const TIME_BUDGET_MS = 240_000
 
 async function run(request: NextRequest) {
-  if (!authorized(request)) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ ok: false, message: "Accès refusé." }, { status: 401 })
   }
 

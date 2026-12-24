@@ -149,7 +149,7 @@ export function Pillars() {
       <PillarCard
         icon={FileTextIcon}
         index="04"
-        title="Rapports PDF et Excel"
+        title="Rapports PDF, Excel et PowerPoint"
         description="Page de garde à vos couleurs, résumé exécutif, graphiques et commentaires rédigés, prêts pour un directeur ou un bailleur."
         className="md:col-span-2"
       >

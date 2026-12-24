@@ -68,7 +68,7 @@ def ping() -> dict:
 import importlib  # noqa: E402
 
 # Chaque module de app/routes expose un ``router`` ; les modules absents sont ignorés.
-for _module in ("data", "transform", "indicators", "assistant", "reports", "kobo"):
+for _module in ("data", "transform", "indicators", "assistant", "reports", "kobo", "insights"):
     try:
         internal.include_router(importlib.import_module(f"app.routes.{_module}").router)
     except ModuleNotFoundError as _exc:

@@ -41,4 +41,5 @@
 - [x] Phase 2 — Comptes, organisations, projets
 - [x] Phase 3 — Import, versions, grille de données, file de traitements (worker : `python -m app.worker` dans services/engine)
 - [x] Phases 4 à 12 — audit, corrections, Kobo, indicateurs et tableaux de bord, rapports, assistant, super-admin, abonnements, confidentialité (20/12/2026)
+- [x] Ajouts après comparaison avec Better Analyst (24/12/2026, demandés par le propriétaire) : présentations PowerPoint, découvertes automatiques, alertes sur indicateurs, Google Sheets
 - [ ] Phase 13 — Mise en ligne : guide prêt dans `docs/MISE-EN-LIGNE.md`, décidée et menée par le propriétaire

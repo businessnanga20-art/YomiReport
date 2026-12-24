@@ -11,7 +11,7 @@ import { checkLimit, checkWritable, hasFeature, incrementUsage } from "@/lib/lim
 import { parseConfig } from "@/lib/reports"
 import type { Json } from "@/lib/supabase/database.types"
 import { createClient } from "@/lib/supabase/server"
-import { RELATIVE_PERIODS, type ReportCommentary, type ReportConfig } from "@/components/reports/types"
+import { RELATIVE_PERIODS, REPORT_KINDS, type ReportCommentary, type ReportConfig } from "@/components/reports/types"
 
 const uuid = z.string().uuid()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide.")
@@ -27,7 +27,7 @@ const periodSchema = z
 
 const reportSchema = z.object({
   name: z.string().trim().min(1, "Donnez un nom au rapport.").max(200, "200 caractères au maximum."),
-  type: z.enum(["pdf", "excel", "audit"]),
+  type: z.enum(REPORT_KINDS),
   dataset_id: uuid.nullish(),
   period: periodSchema.nullish(),
   compare_previous: z.boolean().default(true),

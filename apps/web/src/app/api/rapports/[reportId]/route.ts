@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 
 import { getAppContext } from "@/lib/auth"
-import { parseConfig, reportFileName } from "@/lib/reports"
+import { parseConfig, reportFileName, toReportKind } from "@/lib/reports"
 import { createClient } from "@/lib/supabase/server"
 
 /**
@@ -32,8 +32,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/r
   if (!path) return NextResponse.json({ error: "Ce rapport n'a pas encore été généré." }, { status: 404 })
   if (!path.startsWith(`${ctx.org.id}/${report.id}/`)) return NextResponse.json({ error: "Fichier refusé." }, { status: 403 })
 
-  const kind = report.type === "excel" ? "excel" : report.type === "audit" ? "audit" : "pdf"
-  const filename = reportFileName(report.name, kind, entry?.generated_at ?? report.generated_at)
+  const filename = reportFileName(report.name, toReportKind(report.type), entry?.generated_at ?? report.generated_at)
   const { data, error } = await supabase.storage.from("reports").createSignedUrl(path, 60, { download: filename })
   if (error || !data?.signedUrl) {
     return NextResponse.json({ error: "Le fichier est introuvable. Regénérez le rapport." }, { status: 404 })

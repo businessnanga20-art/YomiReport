@@ -145,7 +145,7 @@ export function ImportWizard({ projectId, maxMb, trigger }: { projectId: string;
     if (!datasetId) return
     startTransition(async () => {
       const r = await startImportAction(datasetId, {
-        sheets: preview?.sheets.length ? sheets : [],
+        sheets: preview?.selected_sheet ? sheets : [],
         headerRow,
         name: name.trim() || undefined,
       })
@@ -158,7 +158,8 @@ export function ImportWizard({ projectId, maxMb, trigger }: { projectId: string;
     })
   }
 
-  const isExcel = Boolean(preview?.sheets.length)
+  // Un fichier texte n'a pas de feuille à choisir (le moteur ne renvoie alors aucune feuille sélectionnée).
+  const isExcel = Boolean(preview?.selected_sheet)
 
   return (
     <>

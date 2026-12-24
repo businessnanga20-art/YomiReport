@@ -40,13 +40,14 @@ declare
 
   p_a  uuid := 'aaaaaaaa-2222-4000-8000-000000000001';
   p_b  uuid := 'bbbbbbbb-2222-4000-8000-000000000001';
+  ind_b uuid := 'bbbbbbbb-3333-4000-8000-000000000001';
   pay_a uuid;
   pay_c uuid;
   inv   text;
 
   org_tables text[] := array[
     'memberships', 'invitations', 'projects', 'datasets', 'dataset_versions', 'columns',
-    'audits', 'anomalies', 'custom_rules', 'recipes', 'transform_steps', 'indicators',
+    'audits', 'anomalies', 'custom_rules', 'recipes', 'transform_steps', 'indicators', 'alerts', 'alert_events',
     'dashboards', 'dashboard_widgets', 'reports', 'share_links', 'missions',
     'kobo_connections', 'jobs', 'usage_counters', 'subscriptions', 'payments',
     'activity_log', 'ai_usage', 'payment_events', 'subscription_reminders'];
@@ -87,6 +88,8 @@ begin
         dv  uuid := gen_random_uuid();
         au  uuid := gen_random_uuid();
         db  uuid := gen_random_uuid();
+        ind uuid := case i when 1 then gen_random_uuid() else ind_b end;
+        al  uuid := gen_random_uuid();
       begin
         insert into public.projects (id, organization_id, name, created_by) values (p, o, 'Projet', adm);
         insert into public.datasets (id, organization_id, project_id, name, created_by)
@@ -104,8 +107,12 @@ begin
         insert into public.recipes (organization_id, project_id, name) values (o, p, 'Recette');
         insert into public.transform_steps (organization_id, dataset_id, from_version_id, operation, applied_by)
           values (o, ds, dv, 'trim', adm);
-        insert into public.indicators (organization_id, project_id, name, definition)
-          values (o, p, 'CA', '{}');
+        insert into public.indicators (id, organization_id, project_id, name, definition)
+          values (ind, o, p, 'CA', '{}');
+        insert into public.alerts (id, organization_id, project_id, indicator_id, name, condition, threshold)
+          values (al, o, p, ind, 'CA trop bas', 'below', 100);
+        insert into public.alert_events (organization_id, project_id, alert_id, message)
+          values (o, p, al, 'CA sous le seuil');
         insert into public.dashboards (id, organization_id, project_id, name) values (db, o, p, 'Tableau');
         insert into public.dashboard_widgets (organization_id, dashboard_id, type) values (o, db, 'kpi');
         insert into public.reports (organization_id, project_id, name, type) values (o, p, 'Rapport', 'pdf');
@@ -130,6 +137,12 @@ begin
           ('invoices', o::text || '/facture.pdf');
       end;
     end loop;
+
+    select count(*) into n from storage.buckets where id = 'reports' and not public
+       and 'application/vnd.openxmlformats-officedocument.presentationml.presentation' = any (allowed_mime_types)
+       and 'application/pdf' = any (allowed_mime_types);
+    t_name := 'Storage : les rapports PDF et PowerPoint sont acceptés, dans un espace privé'; t_ok := n = 1; t_detail := n || ' espace(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
 
     -- ===== 1. Isolation : B ne voit RIEN de A, dans aucune table ===========
     perform set_config('request.jwt.claims', json_build_object('sub', u_b_admin, 'role', 'authenticated')::text, true);
@@ -157,6 +170,16 @@ begin
     delete from public.projects where id = p_a;
     get diagnostics n = row_count;
     t_name := 'Isolation : B ne peut pas supprimer un projet de A'; t_ok := n = 0; t_detail := n || ' ligne(s) supprimée(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    update public.alerts set active = false where organization_id = org_a;
+    get diagnostics n = row_count;
+    t_name := 'Isolation : B ne peut pas modifier une alerte de A'; t_ok := n = 0; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    delete from public.alerts where organization_id = org_a;
+    get diagnostics n = row_count;
+    t_name := 'Isolation : B ne peut pas supprimer une alerte de A'; t_ok := n = 0; t_detail := n || ' ligne(s)';
     r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
 
     begin
@@ -308,6 +331,52 @@ begin
     t_name := 'analyst ne peut pas supprimer un projet (réservé org_admin)'; t_ok := n = 0; t_detail := n || ' ligne(s)';
     r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
 
+    -- Alertes : l'analyste gère les règles, jamais les résultats
+    insert into public.alerts (organization_id, project_id, indicator_id, name, condition, threshold)
+      select organization_id, project_id, id, 'Alerte analyste', 'below', 10 from public.indicators limit 1;
+    get diagnostics n = row_count;
+    t_name := 'analyst peut créer une alerte'; t_ok := n = 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      update public.alerts set state = 'declenchee';
+      t_ok := false; t_detail := 'accepté';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Un utilisateur ne peut pas écrire l''état d''une alerte (réservé au serveur)'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.alert_events (organization_id, project_id, alert_id, message)
+        select organization_id, project_id, id, 'faux' from public.alerts limit 1;
+      t_ok := false; t_detail := 'accepté';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Un utilisateur ne peut pas inventer un déclenchement d''alerte'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      update public.alert_events set message = 'faux';
+      t_ok := false; t_detail := 'accepté';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Un utilisateur ne peut pas réécrire le message d''un déclenchement'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    update public.alert_events set read_at = now();
+    get diagnostics n = row_count;
+    t_name := 'analyst peut marquer les déclenchements de son organisation comme lus'; t_ok := n = 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.alerts (organization_id, project_id, indicator_id, name, condition, threshold)
+        values (org_a, p_a, ind_b, 'mélange', 'below', 1);
+      t_ok := false; t_detail := 'accepté';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Impossible de rattacher une alerte de A à un indicateur de B (clé composite)'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
     select count(*) into n from public.invitations;
     t_name := 'analyst ne voit pas les invitations'; t_ok := n = 0; t_detail := n || ' ligne(s)';
     r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
@@ -376,6 +445,24 @@ begin
          + (select count(*) from public.anomalies) + (select count(*) from public.missions)
          + (select count(*) from public.jobs) + (select count(*) from public.recipes) into n;
     t_name := 'viewer ne voit pas les données de travail (jeux, colonnes, anomalies, missions…)'; t_ok := n = 0; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    select count(*) into n from public.alerts;
+    t_name := 'viewer consulte les alertes de son organisation'; t_ok := n >= 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.alerts (organization_id, project_id, indicator_id, name, condition, threshold)
+        select organization_id, project_id, id, 'viewer', 'below', 1 from public.indicators limit 1;
+      t_ok := false; t_detail := 'accepté';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'viewer ne peut pas créer d''alerte'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    update public.alert_events set read_at = null;
+    get diagnostics n = row_count;
+    t_name := 'viewer ne peut pas marquer les déclenchements'; t_ok := n = 0; t_detail := n || ' ligne(s)';
     r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
 
     begin

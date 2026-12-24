@@ -3,6 +3,7 @@
   "regions": ["fra1"],
   "crons": [
     { "path": "/api/cron/rappels-abonnement", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/retention", "schedule": "30 2 * * *" }
+    { "path": "/api/cron/retention", "schedule": "30 2 * * *" },
+    { "path": "/api/cron/actualisation", "schedule": "0 4 * * *" }
   ]
 }

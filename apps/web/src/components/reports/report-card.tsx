@@ -15,6 +15,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlayIcon,
+  PresentationIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
   Trash2Icon,
@@ -37,7 +38,7 @@ import { formatBytes, formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { REPORT_KIND_LABELS, type ReportSummary, periodLabel } from "./types"
 
-const ICONS = { pdf: FileTextIcon, excel: FileSpreadsheetIcon, audit: ShieldCheckIcon }
+const ICONS = { pdf: FileTextIcon, excel: FileSpreadsheetIcon, presentation: PresentationIcon, audit: ShieldCheckIcon }
 
 export function downloadHref(reportId: string, path?: string) {
   return `/api/rapports/${reportId}${path ? `?fichier=${encodeURIComponent(path)}` : ""}`
@@ -136,7 +137,7 @@ export function ReportCard({
           <span
             className={cn(
               "flex size-10 shrink-0 items-center justify-center rounded-lg",
-              report.type === "excel" ? "bg-success/10 text-success" : report.type === "audit" ? "bg-brand-accent/10 text-brand-accent" : "bg-primary/10 text-primary"
+              report.type === "excel" ? "bg-success/10 text-success" : report.type === "presentation" ? "bg-severity-major/10 text-severity-major" : report.type === "audit" ? "bg-brand-accent/10 text-brand-accent" : "bg-primary/10 text-primary"
             )}
             aria-hidden
           >
