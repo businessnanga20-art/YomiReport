@@ -24,6 +24,8 @@ AGGREGATIONS = (
     "median",
     "min",
     "max",
+    "q1",
+    "q3",
     "share",
     "percent_of_total",
     "ratio",
@@ -76,6 +78,14 @@ CHART_TYPES = (
     "pivot",
     "gauge",
     "map",
+    "boxplot",
+    "scatter",
+    "combo",
+    "radar",
+    "funnel",
+    "treemap",
+    "heatmap",
+    "waterfall",
 )
 COMPARISON_TYPES = ("previous_period", "same_period_last_year", "periods", "versions")
 DERIVED_TRANSFORMS = ("years_since", "days_since")
@@ -162,6 +172,8 @@ class Measure(_Strict):
         "median",
         "min",
         "max",
+        "q1",
+        "q3",
         "share",
         "percent_of_total",
         "ratio",
@@ -169,7 +181,7 @@ class Measure(_Strict):
     ] = Field(
         description=(
             "count : nombre de lignes ; count_distinct : nombre de valeurs différentes ; "
-            "sum / mean / median / min / max sur une colonne numérique ; share : part des lignes "
+            "sum / mean / median / min / max / q1 / q3 (quartiles) sur une colonne numérique ; share : part des lignes "
             "(ou de la somme de « column ») qui respectent « where », entre 0 et 1 ; "
             "percent_of_total : part de chaque groupe dans le total, entre 0 et 1 ; "
             "ratio : of[0] / of[1] ; difference : of[0] - of[1] (identifiants d'autres mesures)."
@@ -198,7 +210,7 @@ class Measure(_Strict):
         elif self.of:
             raise ValueError(f"« of » n'est utilisé que pour ratio et difference ({self.id}).")
         if (
-            self.agg in {"count_distinct", "sum", "mean", "median", "min", "max"}
+            self.agg in {"count_distinct", "sum", "mean", "median", "min", "max", "q1", "q3"}
             and not self.column
         ):
             raise ValueError(f"La mesure « {self.id} » ({self.agg}) demande une colonne.")
@@ -328,6 +340,14 @@ class AnalysisPlan(_Strict):
             "pivot",
             "gauge",
             "map",
+            "boxplot",
+            "scatter",
+            "combo",
+            "radar",
+            "funnel",
+            "treemap",
+            "heatmap",
+            "waterfall",
         ]
         | None
     ) = None

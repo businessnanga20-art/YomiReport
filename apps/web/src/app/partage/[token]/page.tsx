@@ -1,19 +1,15 @@
 import { Suspense } from "react"
-import Link from "next/link"
 import { connection } from "next/server"
-import { DownloadIcon, FileTextIcon, LinkIcon } from "lucide-react"
+import { DownloadIcon, FileTextIcon } from "lucide-react"
 
 import { DashboardSkeleton } from "@/components/dashboards/dashboard-skeleton"
-import { SharedDashboardView } from "@/components/dashboards/shared-dashboard-view"
 import { buttonVariants } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
-import { cleanFilterState, computeWidgets, loadFilterOptions, parseSettings, sortWidgets, toWidgetRecord } from "@/lib/dashboards"
 import { formatDateTime } from "@/lib/format"
-import { loadSources } from "@/lib/indicators"
 import { type ShareLink, resolveShare } from "@/lib/share"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { cn } from "@/lib/utils"
 import { PasswordGate } from "./password-gate"
+import { InvalidShareLink, type SearchParams, SharedDashboard, SharedStory } from "./shared-content"
 
 /**
  * Contenu partagé en lecture seule (tableau de bord ou rapport), via la table `share_links`.
@@ -21,8 +17,6 @@ import { PasswordGate } from "./password-gate"
  * passe sont vérifiés avant tout accès ; les données ne sont lues que pour l'organisation
  * propriétaire du lien.
  */
-
-type SearchParams = Record<string, string | string[] | undefined>
 
 export default function SharePage({ params, searchParams }: PageProps<"/partage/[token]">) {
   return (
@@ -39,54 +33,12 @@ async function SharedContentView({ params, searchParams }: { params: PageProps<"
   await connection()
   const share = await resolveShare(token)
 
-  if (share.state === "invalid") return <InvalidShareLink />
+  // Un code d'intégration ne s'ouvre que dans un site autorisé.
+  if (share.state === "invalid" || share.link.embed) return <InvalidShareLink />
   if (share.state === "locked") return <PasswordGate token={token} organizationName={share.organizationName} />
   if (share.link.target_type === "report") return <SharedReport link={share.link} organizationName={share.organizationName} token={token} />
+  if (share.link.target_type === "story") return <SharedStory link={share.link} organizationName={share.organizationName} />
   return <SharedDashboard link={share.link} organizationName={share.organizationName} searchParams={await searchParams} />
-}
-
-function filtersFromSearch(sp: SearchParams) {
-  const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined)
-  const relative = get("periode")
-  const start = get("du")
-  const end = get("au")
-  const values: Record<string, string> = {}
-  for (const [k, v] of Object.entries(sp)) if (k.startsWith("f.") && typeof v === "string") values[k.slice(2)] = v
-  return cleanFilterState({ period: relative ? { relative } : start || end ? { start: start ?? null, end: end ?? null } : null, values })
-}
-
-async function SharedDashboard({ link, organizationName, searchParams }: { link: ShareLink; organizationName: string; searchParams: SearchParams }) {
-  const admin = createAdminClient()
-  const { data: dashboard } = await admin
-    .from("dashboards")
-    .select("id, name, filters")
-    .eq("id", link.target_id)
-    .eq("organization_id", link.organization_id)
-    .maybeSingle()
-  if (!dashboard) return <InvalidShareLink />
-  const { data: rows } = await admin
-    .from("dashboard_widgets")
-    .select("id, type, config, position")
-    .eq("dashboard_id", dashboard.id)
-    .eq("organization_id", link.organization_id)
-  const widgets = sortWidgets((rows ?? []).map(toWidgetRecord))
-  const stored = parseSettings(dashboard.filters)
-  const settings = { ...stored, dataset_id: stored.dataset_id ?? widgets[0]?.config.dataset_id ?? null }
-  const sources = await loadSources(link.organization_id, [...widgets.map((w) => w.config.dataset_id), ...(settings.dataset_id ? [settings.dataset_id] : [])])
-  const filters = filtersFromSearch(searchParams)
-  const [results, filterOptions] = await Promise.all([computeWidgets(widgets, sources, settings, filters), loadFilterOptions(settings, sources)])
-
-  return (
-    <section aria-labelledby="titre-partage" className="space-y-5">
-      <div>
-        <p className="text-sm text-muted-foreground">{organizationName}</p>
-        <h1 id="titre-partage" className="mt-1 text-2xl font-semibold tracking-tight">
-          {dashboard.name}
-        </h1>
-      </div>
-      <SharedDashboardView widgets={widgets} results={results} filterOptions={filterOptions} filters={filters} />
-    </section>
-  )
 }
 
 async function SharedReport({ link, organizationName, token }: { link: ShareLink; organizationName: string; token: string }) {
@@ -122,23 +74,5 @@ async function SharedReport({ link, organizationName, token }: { link: ShareLink
         )}
       </div>
     </section>
-  )
-}
-
-function InvalidShareLink() {
-  return (
-    <div className="mx-auto max-w-xl py-10">
-      <h1 className="sr-only">Lien de partage invalide ou expiré</h1>
-      <EmptyState
-        icon={LinkIcon}
-        title="Lien de partage invalide ou expiré"
-        description="Ce lien n'existe pas, a expiré ou a été désactivé par son propriétaire. Demandez un nouveau lien à la personne qui vous l'a envoyé."
-        action={
-          <Link href="/" className={cn(buttonVariants({ variant: "outline" }), "h-10 px-4")}>
-            Découvrir YomiReport
-          </Link>
-        }
-      />
-    </div>
   )
 }

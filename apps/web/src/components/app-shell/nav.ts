@@ -7,6 +7,7 @@ import {
   PaletteIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  WrenchIcon,
 } from "lucide-react"
 
 import type { Role } from "@/lib/auth"
@@ -18,6 +19,7 @@ export const appNav: NavItem[] = [
   { href: "/projets", label: "Projets", icon: FolderKanbanIcon },
   { href: "/assistant", label: "Assistant", icon: MessageSquareTextIcon, roles: ["org_admin", "analyst"] },
   { href: "/rapports", label: "Rapports", icon: FileTextIcon },
+  { href: "/outils", label: "Outils", icon: WrenchIcon, roles: ["org_admin", "analyst"] },
 ]
 
 export const appNavSecondary: NavItem[] = [

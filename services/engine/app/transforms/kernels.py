@@ -1770,3 +1770,106 @@ def op_derive_column(df, into, expression):
     out = df.copy()
     out[into] = _finalize(series)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Textes libres : avis, extraction et classement par mots-clés
+# ---------------------------------------------------------------------------
+
+def _sentiment_words():
+    """Mots positifs, mots négatifs et négations (minuscules, sans accents)."""
+    positive = (
+        "bon bonne bons bonnes bien excellent excellente excellents excellentes super parfait "
+        "parfaite parfaitement satisfait satisfaite satisfaits satisfaites satisfaisant "
+        "satisfaisante content contente contents contentes heureux heureuse ravi ravie "
+        "agreable genial geniale formidable magnifique merci bravo rapide rapides rapidement "
+        "efficace efficaces accueillant accueillante gentil gentille gentils professionnel "
+        "professionnelle recommande recommander adore aime apprecie apprecions qualite utile "
+        "utiles pratique facile propre top impeccable meilleur meilleure good great excellent "
+        "perfect happy satisfied love nice helpful fast easy clean best friendly amazing "
+        "awesome thanks recommend useful "
+    )
+    negative = (
+        "mauvais mauvaise mauvaises nul nulle nuls nulles horrible terrible decu decue decus "
+        "decevant decevante deception mecontent mecontente mecontents insatisfait insatisfaite "
+        "insatisfaits lent lente lents lentement lenteur retard retards probleme problemes "
+        "panne pannes casse cassee defectueux defectueuse sale cher chere trop arnaque voleur "
+        "vol erreur erreurs difficile complique compliquee plainte reclamation rembourser "
+        "remboursement perdu perdue abime abimee impoli impolie incompetent desagreable "
+        "deteste pire inacceptable manque absent insuffisant insuffisante douleur coupure "
+        "coupures fuite danger dangereux bad poor terrible horrible awful slow broken late "
+        "dirty expensive rude worst hate problem problems issue issues disappointed "
+        "disappointing difficult refund error useless unhappy "
+    )
+    negations = "pas ne n jamais aucun aucune sans ni not no never without"
+    return tuple(frozenset(words.split()) for words in (positive, negative, negations))
+
+
+def _extract_patterns():
+    return {
+        "email": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+        "phone": r"\+?\d(?:[ .-]?\d){7,14}(?!\d)",
+        "url": r"https?://[^\s<>\"']+",
+        "date": r"\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2})\b",
+        "number": r"-?\d+(?: \d{3})*(?:[.,]\d+)?",
+        "hashtag": r"#\w+",
+    }
+
+
+def _plain_words(value):
+    """Mots du texte, en minuscules et sans accents."""
+    text = unicodedata.normalize("NFD", str(value).lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.findall(r"[a-z]+", text)
+
+
+def _sentiment(value, positive, negative, negations):
+    """Positif, Négatif ou Neutre d'après les mots ; une négation proche inverse le sens."""
+    if _is_blank(value):
+        return None
+    words = _plain_words(value)
+    score = 0
+    for i, word in enumerate(words):
+        sign = (word in positive) - (word in negative)
+        if sign and any(w in negations for w in words[max(0, i - 3) : i]):
+            sign = -sign
+        score += sign
+    return "Positif" if score > 0 else "Négatif" if score < 0 else "Neutre"
+
+
+def op_classify_sentiment(df, column, into):
+    lists = _sentiment_words()
+    found = [_sentiment(v, *lists) for v in _values(df[column])]
+    out = df.copy()
+    out[into] = pd.Series(found, index=df.index, dtype=object)
+    return out
+
+
+def op_extract_known(df, column, kind, into):
+    pattern = re.compile(_extract_patterns()[kind])
+    found = []
+    for value in _values(df[column]):
+        match = None if value is None else pattern.search(str(value))
+        found.append(match.group(0).rstrip(".,;:!?)") if match else None)
+    out = df.copy()
+    out[into] = pd.Series(found, index=df.index, dtype=object)
+    return out
+
+
+def op_classify_keywords(df, column, rules, into, other):
+    """Première catégorie dont un mot-clé apparaît dans le texte (mots entiers, sans accents)."""
+    parsed = []
+    for rule in rules:
+        name, words = rule.split(":", 1)
+        keys = [" ".join(_plain_words(w)) for w in words.split(",")]
+        parsed.append((name.strip(), [f" {k} " for k in keys if k]))
+    found = []
+    for value in _values(df[column]):
+        if _is_blank(value):
+            found.append(None)
+            continue
+        text = f" {' '.join(_plain_words(value))} "
+        found.append(next((n for n, keys in parsed if any(k in text for k in keys)), other))
+    out = df.copy()
+    out[into] = pd.Series(found, index=df.index, dtype=object)
+    return out

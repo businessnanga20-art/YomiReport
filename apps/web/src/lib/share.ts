@@ -53,12 +53,15 @@ export function unlockValue(linkId: string, passwordHash: string): string {
 export type ShareLink = {
   id: string
   organization_id: string
-  target_type: "dashboard" | "report"
+  target_type: "dashboard" | "report" | "story"
   target_id: string
   token: string
   expires_at: string | null
   password_hash: string | null
   revoked: boolean
+  embed: boolean
+  embed_sites: string[]
+  embed_theme: string
 }
 
 export type ShareResolution =
@@ -76,12 +79,12 @@ export async function findActiveLink(token: string): Promise<ShareLink | null> {
   const admin = createAdminClient()
   const { data } = await admin
     .from("share_links")
-    .select("id, organization_id, target_type, target_id, token, expires_at, password_hash, revoked")
+    .select("id, organization_id, target_type, target_id, token, expires_at, password_hash, revoked, embed, embed_sites, embed_theme")
     .eq("token", token)
     .maybeSingle()
   if (!data || data.revoked) return null
   if (isExpired(data.expires_at)) return null
-  if (data.target_type !== "dashboard" && data.target_type !== "report") return null
+  if (!["dashboard", "report", "story"].includes(data.target_type)) return null
   return data as ShareLink
 }
 

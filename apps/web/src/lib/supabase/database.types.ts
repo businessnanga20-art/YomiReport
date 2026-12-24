@@ -66,6 +66,61 @@ export type Database = {
           },
         ]
       }
+      agents: {
+        Row: {
+          checks: string[]
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          instructions: string
+          name: string
+          organization_id: string
+          starters: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          checks?: string[]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          instructions: string
+          name: string
+          organization_id: string
+          starters?: string[]
+          updated_at?: string
+        }
+        Update: {
+          checks?: string[]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          instructions?: string
+          name?: string
+          organization_id?: string
+          starters?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agents_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_usage: {
         Row: {
           cost_usd: number
@@ -447,6 +502,139 @@ export type Database = {
           },
         ]
       }
+      automation_runs: {
+        Row: {
+          automation_id: string
+          created_at: string
+          finished_at: string | null
+          id: string
+          log: NonNullable<Json>
+          organization_id: string
+          project_id: string
+          status: string
+          trigger: string
+        }
+        ComputedFields: never
+        Insert: {
+          automation_id: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          log?: NonNullable<Json>
+          organization_id: string
+          project_id: string
+          status?: string
+          trigger?: string
+        }
+        Update: {
+          automation_id?: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          log?: NonNullable<Json>
+          organization_id?: string
+          project_id?: string
+          status?: string
+          trigger?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_runs_automation_id_organization_id_fkey"
+            columns: ["automation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "automation_runs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_runs_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      automations: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          frequency: string
+          id: string
+          kind: string
+          last_run_at: string | null
+          last_status: string | null
+          name: string
+          organization_id: string
+          project_id: string
+          run_day: number | null
+          steps: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          frequency?: string
+          id?: string
+          kind?: string
+          last_run_at?: string | null
+          last_status?: string | null
+          name: string
+          organization_id: string
+          project_id: string
+          run_day?: number | null
+          steps: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          frequency?: string
+          id?: string
+          kind?: string
+          last_run_at?: string | null
+          last_status?: string | null
+          name?: string
+          organization_id?: string
+          project_id?: string
+          run_day?: number | null
+          steps?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automations_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       columns: {
         Row: {
           created_at: string
@@ -508,6 +696,189 @@ export type Database = {
           },
         ]
       }
+      comments: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          mentions: string[]
+          organization_id: string
+          parent_id: string | null
+          project_id: string
+          resolved_at: string | null
+          target_id: string
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          mentions?: string[]
+          organization_id: string
+          parent_id?: string | null
+          project_id: string
+          resolved_at?: string | null
+          target_id: string
+          target_type: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          mentions?: string[]
+          organization_id?: string
+          parent_id?: string | null
+          project_id?: string
+          resolved_at?: string | null
+          target_id?: string
+          target_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_parent_id_organization_id_fkey"
+            columns: ["parent_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "comments_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      connections: {
+        Row: {
+          config: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          name: string
+          organization_id: string
+          secret_encrypted: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          config?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          name: string
+          organization_id: string
+          secret_encrypted: string
+          updated_at?: string
+        }
+        Update: {
+          config?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          organization_id?: string
+          secret_encrypted?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "connections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "connections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      context_entries: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          organization_id: string
+          project_id: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          organization_id: string
+          project_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          organization_id?: string
+          project_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "context_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "context_entries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "context_entries_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       custom_rules: {
         Row: {
           active: boolean
@@ -564,6 +935,59 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "projects"
             referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      dashboard_versions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          dashboard_id: string
+          id: string
+          label: string
+          organization_id: string
+          snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          dashboard_id: string
+          id?: string
+          label: string
+          organization_id: string
+          snapshot: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          dashboard_id?: string
+          id?: string
+          label?: string
+          organization_id?: string
+          snapshot?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dashboard_versions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dashboard_versions_dashboard_id_organization_id_fkey"
+            columns: ["dashboard_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "dashboards"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "dashboard_versions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -756,6 +1180,7 @@ export type Database = {
       datasets: {
         Row: {
           column_count: number | null
+          connection_id: string | null
           created_at: string
           created_by: string | null
           current_version_id: string | null
@@ -780,6 +1205,7 @@ export type Database = {
           sheet_name: string | null
           sheet_synced_at: string | null
           source: string
+          source_config: Json | null
           source_file_name: string | null
           status: string
           updated_at: string
@@ -787,6 +1213,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           column_count?: number | null
+          connection_id?: string | null
           created_at?: string
           created_by?: string | null
           current_version_id?: string | null
@@ -811,12 +1238,14 @@ export type Database = {
           sheet_name?: string | null
           sheet_synced_at?: string | null
           source?: string
+          source_config?: Json | null
           source_file_name?: string | null
           status?: string
           updated_at?: string
         }
         Update: {
           column_count?: number | null
+          connection_id?: string | null
           created_at?: string
           created_by?: string | null
           current_version_id?: string | null
@@ -841,11 +1270,19 @@ export type Database = {
           sheet_name?: string | null
           sheet_synced_at?: string | null
           source?: string
+          source_config?: Json | null
           source_file_name?: string | null
           status?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "datasets_connection_fk"
+            columns: ["connection_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "connections"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "datasets_created_by_fkey"
             columns: ["created_by"]
@@ -886,6 +1323,13 @@ export type Database = {
             columns: ["project_id", "organization_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "datasets_sheet_base_version_fk"
+            columns: ["sheet_base_version_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "dataset_versions"
             referencedColumns: ["id", "organization_id"]
           },
         ]
@@ -1193,6 +1637,7 @@ export type Database = {
       }
       missions: {
         Row: {
+          agent_id: string | null
           answer_text: string | null
           cost_usd: number
           created_at: string
@@ -1210,6 +1655,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agent_id?: string | null
           answer_text?: string | null
           cost_usd?: number
           created_at?: string
@@ -1226,6 +1672,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          agent_id?: string | null
           answer_text?: string | null
           cost_usd?: number
           created_at?: string
@@ -1242,6 +1689,13 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "missions_agent_fk"
+            columns: ["agent_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "missions_organization_id_fkey"
             columns: ["organization_id"]
@@ -1265,9 +1719,73 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          href: string | null
+          id: string
+          kind: string
+          organization_id: string
+          project_id: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          created_at?: string
+          href?: string | null
+          id?: string
+          kind: string
+          organization_id: string
+          project_id?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          href?: string | null
+          id?: string
+          kind?: string
+          organization_id?: string
+          project_id?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_organization_id_fkey"
+            columns: ["user_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["user_id", "organization_id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           brand_color: string | null
+          brand_footer: string | null
+          brand_palette: string[]
           country: string
           created_at: string
           data_retention_days: number
@@ -1282,6 +1800,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           brand_color?: string | null
+          brand_footer?: string | null
+          brand_palette?: string[]
           country?: string
           created_at?: string
           data_retention_days?: number
@@ -1295,6 +1815,8 @@ export type Database = {
         }
         Update: {
           brand_color?: string | null
+          brand_footer?: string | null
+          brand_palette?: string[]
           country?: string
           created_at?: string
           data_retention_days?: number
@@ -1582,6 +2104,94 @@ export type Database = {
         }
         Relationships: []
       }
+      project_members: {
+        Row: {
+          created_at: string
+          organization_id: string
+          project_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          organization_id: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          organization_id?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_members_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_members_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "project_members_user_id_organization_id_fkey"
+            columns: ["user_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["user_id", "organization_id"]
+          },
+        ]
+      }
+      project_presence: {
+        Row: {
+          organization_id: string
+          project_id: string
+          seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          organization_id: string
+          project_id: string
+          seen_at?: string
+          user_id?: string
+        }
+        Update: {
+          organization_id?: string
+          project_id?: string
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_presence_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_presence_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "project_presence_user_id_organization_id_fkey"
+            columns: ["user_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["user_id", "organization_id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           archived: boolean
@@ -1593,6 +2203,7 @@ export type Database = {
           name: string
           organization_id: string
           updated_at: string
+          visibility: string
         }
         ComputedFields: never
         Insert: {
@@ -1605,6 +2216,7 @@ export type Database = {
           name: string
           organization_id: string
           updated_at?: string
+          visibility?: string
         }
         Update: {
           archived?: boolean
@@ -1616,6 +2228,7 @@ export type Database = {
           name?: string
           organization_id?: string
           updated_at?: string
+          visibility?: string
         }
         Relationships: [
           {
@@ -1762,6 +2375,9 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          embed: boolean
+          embed_sites: string[]
+          embed_theme: string
           expires_at: string | null
           id: string
           organization_id: string
@@ -1776,6 +2392,9 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          embed?: boolean
+          embed_sites?: string[]
+          embed_theme?: string
           expires_at?: string | null
           id?: string
           organization_id: string
@@ -1789,6 +2408,9 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          embed?: boolean
+          embed_sites?: string[]
+          embed_theme?: string
           expires_at?: string | null
           id?: string
           organization_id?: string
@@ -1813,6 +2435,65 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organizations"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      stories: {
+        Row: {
+          chapters: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          id: string
+          intro: string | null
+          organization_id: string
+          project_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chapters?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          intro?: string | null
+          organization_id: string
+          project_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          chapters?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          intro?: string | null
+          organization_id?: string
+          project_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stories_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stories_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stories_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
           },
         ]
       }
@@ -2190,6 +2871,22 @@ export type Database = {
         Returns: {
           bucket_id: string
           object_name: string
+        }[]
+      }
+      project_history: {
+        Args: {
+          max_rows?: number
+          person?: string
+          project: string
+          since?: string
+        }
+        Returns: {
+          action: string
+          created_at: string
+          entity: string
+          full_name: string
+          label: string
+          user_id: string
         }[]
       }
       random_token: { Args: Record<PropertyKey, never>; Returns: string }

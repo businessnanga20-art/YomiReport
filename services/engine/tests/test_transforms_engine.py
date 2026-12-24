@@ -72,6 +72,9 @@ CATALOG = {
     "hash_column",
     "drop_column",
     "derive_column",
+    "classify_sentiment",
+    "extract_known",
+    "classify_keywords",
 }
 
 
@@ -284,6 +287,9 @@ def test_every_operation_generates_python_and_r_code():
         "hash_column": {"column": "a", "salt": "sel-secret"},
         "drop_column": {"column": "a"},
         "derive_column": {"into": "c", "expression": {"fn": "year", "column": "a"}},
+        "classify_sentiment": {"column": "a"},
+        "extract_known": {"column": "a", "kind": "phone", "into": "b"},
+        "classify_keywords": {"column": "a", "rules": ["Livraison : retard, colis"]},
     }
     assert set(examples) == set(OPERATIONS)
     steps = [{"op": op, "params": params} for op, params in examples.items()]

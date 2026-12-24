@@ -17,6 +17,14 @@ export type ChartType =
   | "pivot"
   | "gauge"
   | "map"
+  | "boxplot"
+  | "scatter"
+  | "combo"
+  | "radar"
+  | "funnel"
+  | "treemap"
+  | "heatmap"
+  | "waterfall"
 
 export type ResultColumn = {
   key: string

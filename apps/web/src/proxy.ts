@@ -14,6 +14,7 @@ const PUBLIC_PREFIXES = [
   "/confidentialite",
   "/accord-traitement-donnees",
   "/partage",
+  "/integration",
   "/maintenance",
   // Appels serveur à serveur : protégés par secret (tâches planifiées) ou signature (webhooks).
   "/api/cron",
@@ -56,6 +57,27 @@ const GUEST_ONLY = ["/connexion", "/inscription"]
 function isPublic(pathname: string) {
   if (pathname === "/") return true
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))
+}
+
+/**
+ * Qui peut afficher la page dans un cadre (iframe) : personne d'autre que YomiReport,
+ * sauf une intégration, réservée aux sites choisis à sa création.
+ */
+async function frameAncestors(pathname: string): Promise<string> {
+  const token = /^\/integration\/([A-Za-z0-9_-]{16,128})$/.exec(pathname)?.[1]
+  if (!token) return "'self'"
+  try {
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/share_links?select=embed_sites&token=eq.${token}&embed=is.true&revoked=is.false`,
+      { headers: { apikey: key, authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) }
+    )
+    const rows = res.ok ? ((await res.json()) as { embed_sites: string[] }[]) : []
+    const sites = (rows[0]?.embed_sites ?? []).filter((s) => /^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(s))
+    return sites.length ? sites.join(" ") : "'none'"
+  } catch {
+    return "'none'"
+  }
 }
 
 /**
@@ -123,6 +145,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  response.headers.set("Content-Security-Policy", `frame-ancestors ${await frameAncestors(pathname)}`)
   return response
 }
 

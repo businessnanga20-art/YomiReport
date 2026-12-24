@@ -11,7 +11,7 @@ API publique :
 - ``to_r_script(steps, source_filename, read_options) -> str``
 """
 
-from . import ops_core, ops_more  # noqa: F401  (enregistrement des opérations)
+from . import ops_core, ops_more, ops_text  # noqa: F401  (enregistrement des opérations)
 from .base import OPERATIONS, Operation, TransformError, normalize_step, validate_step
 from .engine import (
     SAFE_OPS,

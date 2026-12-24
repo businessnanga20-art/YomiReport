@@ -23,6 +23,7 @@ declare
   t_name    text;
   t_detail  text;
   n         bigint;
+  k         bigint;
   v         text;
   t         text;
   new_org   uuid;
@@ -50,7 +51,9 @@ declare
     'audits', 'anomalies', 'custom_rules', 'recipes', 'transform_steps', 'indicators', 'alerts', 'alert_events',
     'dashboards', 'dashboard_widgets', 'reports', 'share_links', 'missions',
     'kobo_connections', 'jobs', 'usage_counters', 'subscriptions', 'payments',
-    'activity_log', 'ai_usage', 'payment_events', 'subscription_reminders'];
+    'activity_log', 'ai_usage', 'payment_events', 'subscription_reminders',
+    'project_members', 'stories', 'dashboard_versions', 'connections', 'context_entries', 'agents',
+    'automations', 'automation_runs', 'comments', 'notifications', 'project_presence'];
 begin
   begin -- ---------------------------------------------------------------------
         -- Bloc annulé à la fin (exception volontaire « yomi_rollback »)
@@ -132,6 +135,20 @@ begin
         insert into public.invitations (organization_id, email, role) values (o, 'invite' || i || '@test.test', 'viewer');
         insert into public.payment_events (provider, event_id, organization_id) values ('agregateur', 'EVT-' || i, o);
         insert into public.subscription_reminders (organization_id, period_end, kind) values (o, now() + interval '7 days', 'j7');
+        insert into public.project_members (project_id, user_id, organization_id) values (p, adm, o);
+        insert into public.stories (organization_id, project_id, title) values (o, p, 'Récit');
+        insert into public.dashboard_versions (organization_id, dashboard_id, label, snapshot) values (o, db, 'V1', '{}');
+        insert into public.connections (organization_id, kind, name, secret_encrypted) values (o, 'postgresql', 'Base', 'v1:secret');
+        insert into public.context_entries (organization_id, project_id, kind, title, body) values (o, p, 'definition', 'CA', 'Total des ventes');
+        insert into public.agents (organization_id, name, instructions) values (o, 'Agent ventes', 'Analyse les ventes');
+        insert into public.automations (organization_id, project_id, name, steps) values (o, p, 'Suivi', '[{"type": "alertes"}]');
+        insert into public.automation_runs (organization_id, project_id, automation_id)
+          select o, p, a.id from public.automations a where a.organization_id = o;
+        insert into public.comments (organization_id, project_id, target_type, target_id, author_id, body)
+          values (o, p, 'dashboard', db, adm, 'À vérifier');
+        insert into public.notifications (organization_id, user_id, project_id, kind, title) values (o, adm, p, 'mention', 'Mention');
+        insert into public.project_presence (project_id, user_id, organization_id) values (p, adm, o);
+        insert into storage.objects (bucket_id, name) values ('datasets', o::text || '/' || ds::text || '/v1.parquet');
         insert into storage.objects (bucket_id, name) values
           ('datasets', o::text || '/brut.xlsx'), ('reports', o::text || '/rapport.pdf'),
           ('invoices', o::text || '/facture.pdf');
@@ -761,6 +778,169 @@ begin
 
     select count(*) into n from public.payment_events where organization_id in (org_a, org_b);
     t_name := 'super-admin consulte les notifications de paiement'; t_ok := n = 2; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    reset role;
+
+    -- ===== Nouveautés du 25/12/2026 =========================================
+    perform set_config('request.jwt.claims', json_build_object('sub', u_a_analyst, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin
+      perform secret_encrypted from public.connections;
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Connexion : le secret chiffré n''est pas lisible'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.connections (organization_id, kind, name, secret_encrypted) values (org_a, 'mysql', 'x', 'x');
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Connexion : un utilisateur ne peut pas en créer directement'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.automation_runs (organization_id, project_id, automation_id) select organization_id, project_id, id from public.automations;
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Automatisation : un utilisateur ne peut pas inventer une exécution'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      update public.automations set last_status = 'termine';
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Automatisation : son état est réservé au serveur'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.notifications (organization_id, user_id, kind, title) values (org_a, u_a_admin, 'mention', 'faux');
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Notification : un utilisateur ne peut pas en envoyer'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.comments (organization_id, project_id, target_type, target_id, author_id, body) values (org_a, p_a, 'project', p_a, u_a_admin, 'faux');
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Commentaire : impossible d''écrire au nom d''un autre'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.comments (organization_id, project_id, target_type, target_id, body) values (org_a, p_a, 'project', p_b, 'faux');
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Commentaire : l''élément commenté doit appartenir au projet'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    select count(*) into n from public.notifications;
+    t_name := 'Notification : chacun ne voit que les siennes'; t_ok := n = 0; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    select count(*) into n from public.project_history(p_a);
+    t_name := 'Historique : un analyste voit celui de son projet'; t_ok := n >= 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    select count(*) into n from public.project_history(p_b);
+    t_name := 'Historique : celui d''une autre organisation est vide'; t_ok := n = 0; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', u_a_viewer, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.comments (organization_id, project_id, target_type, target_id, body) values (org_a, p_a, 'project', p_a, 'Bonjour');
+    get diagnostics n = row_count;
+    t_name := 'Commentaire : un lecteur peut commenter'; t_ok := n = 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.stories (organization_id, project_id, title) values (org_a, p_a, 'x');
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Récit : un lecteur ne peut pas en créer'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    select (select count(*) from public.stories) + (select count(*) from public.connections) + (select count(*) from public.automations) into n;
+    t_name := 'Lecteur : voit les récits, pas les connexions ni les automatisations'; t_ok := n = 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    select count(*) into n from public.project_history(p_a);
+    t_name := 'Historique : réservé aux analystes et administrateurs'; t_ok := n = 0; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    reset role;
+    update public.projects set visibility = 'prive', created_by = u_a_admin where id = p_a;
+    delete from public.projects where organization_id = org_a and id <> p_a;
+    delete from public.context_entries where organization_id = org_a and project_id is null;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', u_a_analyst, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    n := 0;
+    foreach t in array array['projects', 'datasets', 'dataset_versions', 'columns', 'audits', 'anomalies', 'custom_rules', 'recipes', 'transform_steps', 'indicators', 'alerts', 'alert_events', 'dashboards', 'dashboard_widgets', 'dashboard_versions', 'reports', 'share_links', 'missions', 'stories', 'context_entries', 'automations', 'automation_runs', 'comments', 'project_members', 'project_presence'] loop
+      execute format('select count(*) from public.%I where organization_id = $1', t) into k using org_a;
+      t_name := format('Projet privé : invisible pour un analyste non ajouté dans « %s »', t);
+      t_ok := k = 0; t_detail := k || ' ligne(s) visible(s)';
+      r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+    end loop;
+
+    select count(*) into n from storage.objects where bucket_id = 'datasets' and name like org_a::text || '/%.parquet';
+    t_name := 'Projet privé : ses fichiers sont inaccessibles'; t_ok := n = 0; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    select count(*) into n from public.project_history(p_a);
+    t_name := 'Projet privé : son historique est inaccessible'; t_ok := n = 0; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      insert into public.project_members (project_id, user_id, organization_id) values (p_a, u_a_analyst, org_a);
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Projet privé : on ne s''y ajoute pas soi-même'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    begin
+      update public.projects set visibility = 'equipe' where id = p_a;
+      get diagnostics n = row_count;
+      t_ok := n = 0; t_detail := n || ' ligne(s) écrite(s)';
+    exception when others then t_ok := true; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Projet privé : impossible de le rendre visible'; t_ok := t_ok; t_detail := t_detail;
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', u_a_admin, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.datasets where project_id = p_a;
+    t_name := 'Projet privé : l''administrateur garde l''accès'; t_ok := n >= 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    insert into public.project_members (project_id, user_id, organization_id) values (p_a, u_a_analyst, org_a);
+    get diagnostics n = row_count;
+    t_name := 'Projet privé : l''administrateur ajoute un membre'; t_ok := n = 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', u_a_analyst, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from storage.objects where bucket_id = 'datasets' and name like org_a::text || '/%.parquet';
+    select n + count(*) into n from public.columns where organization_id = org_a;
+    t_name := 'Projet privé : accessible une fois ajouté (fichiers et colonnes)'; t_ok := n >= 2; t_detail := n || ' ligne(s)';
     r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
 
     reset role;

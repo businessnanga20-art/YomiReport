@@ -216,7 +216,7 @@ export function SpecFields({
             id={`${idPrefix}-group`}
             columns={groupable}
             value={spec.group_by}
-            onChange={(v) => set({ group_by: v, group_bucket: v && dates.some((d) => d.name === v) ? spec.group_bucket ?? "month" : null })}
+            onChange={(v) => set({ group_by: v, group_by2: v ? spec.group_by2 : null, group_bucket: v && dates.some((d) => d.name === v) ? spec.group_bucket ?? "month" : null })}
             allowEmpty
             emptyLabel="Aucune (une seule valeur)"
           />
@@ -235,6 +235,22 @@ export function SpecFields({
                 </option>
               ))}
             </NativeSelect>
+          </Field>
+        )}
+        {spec.group_by && showChart && (
+          <Field id={`${idPrefix}-group2`} label="Second détail (facultatif)" hint="Une série par valeur, ou les colonnes d'une carte de chaleur.">
+            <ColumnSelect
+              id={`${idPrefix}-group2`}
+              columns={groupable.filter((c) => c.name !== spec.group_by)}
+              value={spec.group_by2}
+              onChange={(v) => set({ group_by2: v })}
+              allowEmpty
+            />
+          </Field>
+        )}
+        {(spec.chart === "scatter" || spec.chart === "combo") && (
+          <Field id={`${idPrefix}-column2`} label="Seconde colonne numérique">
+            <ColumnSelect id={`${idPrefix}-column2`} columns={numericOrAll.filter((c) => c.name !== spec.column)} value={spec.column2} onChange={(v) => set({ column2: v })} />
           </Field>
         )}
       </div>

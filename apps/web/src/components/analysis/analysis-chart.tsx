@@ -51,6 +51,11 @@ function num(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null
 }
 
+/** Les infobulles ECharts sont du HTML : les libellés viennent des données. */
+function escapeHtml(text: string) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+}
+
 export function buildOption(result: AnalysisResult, chart: ChartType) {
   const d = dims(result)
   const m = measures(result)
@@ -107,6 +112,121 @@ export function buildOption(result: AnalysisResult, chart: ChartType) {
           detail: { valueAnimation: true, fontSize: 24, color: "inherit", formatter: () => formatValue(v, mea) },
           data: [{ value: v }],
         },
+      ],
+    }
+  }
+
+
+  const name = (r: Record<string, unknown>, i = 0) => String(d[i] ? cell(r, d[i].key) ?? "—" : "")
+  const value = (r: Record<string, unknown>, i = 0) => (m[i] ? num(cell(r, m[i].key)) : null)
+  const valueFormatter = m[0] ? tooltipFormatter(m[0]) : undefined
+  const label = { color: MUTED, fontSize: 11 }
+  const axis = (i: number) => ({
+    type: "value",
+    splitLine: { lineStyle: { color: GRID } },
+    axisLabel: { ...label, formatter: (v: number) => formatValue(v, m[i]) },
+  })
+  const categoryOf = (data: string[]) => ({ type: "category", data, axisLine: { lineStyle: { color: GRID } }, axisTick: { show: false }, axisLabel: { ...label, hideOverlap: true } })
+
+  if (chart === "boxplot" && m.length >= 5) {
+    return {
+      ...base,
+      legend: undefined,
+      tooltip: {
+        trigger: "item",
+        formatter: (p: { name: string; dataIndex: number }) =>
+          [escapeHtml(p.name), ...m.slice(0, 5).map((c, i) => `${escapeHtml(c.label)} : ${formatValue(value(rows[p.dataIndex], i), c)}`)].join("<br/>"),
+      },
+      xAxis: categoryOf(rows.map((r) => name(r))),
+      yAxis: axis(0),
+      series: [{ type: "boxplot", itemStyle: { color: "rgba(67,56,202,0.18)", borderColor: PALETTE[0], borderWidth: 1.5 }, data: rows.map((r) => [0, 1, 2, 3, 4].map((i) => value(r, i))) }],
+    }
+  }
+  if (chart === "scatter" && m.length >= 2) {
+    const title = (i: number) => ({ name: m[i].label, nameLocation: "middle", nameGap: i ? 48 : 28, nameTextStyle: label })
+    return {
+      ...base,
+      legend: undefined,
+      grid: { ...base.grid, bottom: 22, left: 22 },
+      tooltip: {
+        trigger: "item",
+        formatter: (p: { data: [number, number, string] }) => `${escapeHtml(p.data[2])}<br/>${escapeHtml(m[0].label)} : ${formatValue(p.data[0], m[0])}<br/>${escapeHtml(m[1].label)} : ${formatValue(p.data[1], m[1])}`,
+      },
+      xAxis: { ...axis(0), ...title(0), scale: true },
+      yAxis: { ...axis(1), ...title(1), scale: true },
+      series: [{ type: "scatter", symbolSize: 12, itemStyle: { opacity: 0.75 }, data: rows.map((r) => [value(r, 0), value(r, 1), name(r)]) }],
+    }
+  }
+  if (chart === "combo" && m.length >= 2 && d.length === 1) {
+    return {
+      ...base,
+      tooltip: { trigger: "axis", valueFormatter },
+      xAxis: categoryOf(rows.map((r) => name(r))),
+      yAxis: [axis(0), { ...axis(1), splitLine: { show: false } }],
+      series: [
+        { name: m[0].label, type: "bar", barMaxWidth: 28, itemStyle: { borderRadius: [4, 4, 0, 0] }, data: rows.map((r) => value(r)) },
+        { name: m[1].label, type: "line", smooth: true, symbolSize: 6, yAxisIndex: 1, itemStyle: { color: PALETTE[2] }, data: rows.map((r) => value(r, 1)) },
+      ],
+    }
+  }
+  if (chart === "radar" && d.length === 1 && rows.length >= 3) {
+    const few = rows.slice(0, 12)
+    const max = Math.max(...few.flatMap((r) => m.map((_, i) => value(r, i) ?? 0)), 0) || 1
+    return {
+      ...base,
+      tooltip: { trigger: "item", valueFormatter },
+      radar: { indicator: few.map((r) => ({ name: name(r), max })), axisName: label, splitArea: { show: false }, splitLine: { lineStyle: { color: GRID } }, axisLine: { lineStyle: { color: GRID } } },
+      series: [{ type: "radar", areaStyle: { opacity: 0.12 }, data: m.map((c, i) => ({ name: c.label, value: few.map((r) => value(r, i) ?? 0) })) }],
+    }
+  }
+  if (chart === "funnel" || chart === "treemap") {
+    const data = rows.map((r) => ({ name: d.map((_, i) => name(r, i)).join(" · "), value: value(r) })).filter((x) => (x.value ?? 0) > 0)
+    return {
+      ...base,
+      legend: undefined,
+      tooltip: { trigger: "item", valueFormatter },
+      series: [
+        chart === "funnel"
+          ? { type: "funnel", left: "6%", right: "6%", top: 8, bottom: 8, minSize: "6%", gap: 2, sort: "descending", label: { position: "inside", color: "#fff", fontSize: 12 }, data: data.slice(0, 12) }
+          : { type: "treemap", left: 0, right: 0, top: 0, bottom: 0, roam: false, nodeClick: false, breadcrumb: { show: false }, itemStyle: { gapWidth: 2, borderWidth: 0 }, label: { fontSize: 12 }, data },
+      ],
+    }
+  }
+  if (chart === "heatmap" && d.length >= 2) {
+    const cells = result.rows.slice(0, 1000)
+    const xs = [...new Set(cells.map((r) => name(r)))]
+    const ys = [...new Set(cells.map((r) => name(r, 1)))].slice(0, 40)
+    const data = cells.map((r) => [xs.indexOf(name(r)), ys.indexOf(name(r, 1)), value(r)]).filter((c) => (c[1] as number) >= 0 && c[2] !== null)
+    const all = data.map((c) => c[2] as number)
+    return {
+      ...base,
+      legend: undefined,
+      grid: { ...base.grid, top: 8, bottom: 44 },
+      tooltip: { trigger: "item", formatter: (p: { data: [number, number, number] }) => `${escapeHtml(xs[p.data[0]])} · ${escapeHtml(ys[p.data[1]])}<br/>${formatValue(p.data[2], m[0])}` },
+      xAxis: categoryOf(xs),
+      yAxis: categoryOf(ys),
+      visualMap: { min: Math.min(...all, 0), max: Math.max(...all, 1), calculable: true, orient: "horizontal", left: "center", bottom: 0, itemHeight: 120, textStyle: label, inRange: { color: ["#E0E7FF", "#818CF8", "#4338CA"] } },
+      series: [{ type: "heatmap", data, itemStyle: { borderRadius: 2, borderWidth: 1, borderColor: "transparent" } }],
+    }
+  }
+  if (chart === "waterfall" && d.length === 1) {
+    const steps = rows.map((r) => value(r) ?? 0)
+    const sums = steps.map((_, i) => steps.slice(0, i + 1).reduce((a, b) => a + b, 0))
+    const total = sums.at(-1) ?? 0
+    const spans = [...steps.map((v, i) => ({ from: sums[i] - v, to: sums[i], v })), { from: 0, to: total, v: total }]
+    // Barre invisible jusqu'au bas de chaque marche ; les passages sous zéro sont coupés en deux.
+    const part = (f: (s: { from: number; to: number }) => number) => spans.map((s) => f({ from: Math.min(s.from, s.to), to: Math.max(s.from, s.to) }))
+    const colors = spans.map((s, i) => (i === spans.length - 1 ? PALETTE[0] : s.v >= 0 ? PALETTE[1] : PALETTE[3]))
+    const visible = (f: (s: { from: number; to: number }) => number) => part(f).map((v, i) => ({ value: v, itemStyle: { color: colors[i] } }))
+    return {
+      ...base,
+      tooltip: { trigger: "item", formatter: (p: { name: string; dataIndex: number }) => `${escapeHtml(p.name)}<br/>${formatValue(spans[p.dataIndex].v, m[0])}` },
+      xAxis: categoryOf([...rows.map((r) => name(r)), "Total"]),
+      yAxis: axis(0),
+      series: [
+        { type: "bar", stack: "s", silent: true, itemStyle: { color: "transparent" }, barMaxWidth: 36, data: part((s) => (s.from > 0 ? s.from : s.to < 0 ? s.to : 0)) },
+        { type: "bar", stack: "s", barMaxWidth: 36, data: visible((s) => (s.to > 0 ? s.to - Math.max(s.from, 0) : 0)) },
+        { type: "bar", stack: "s", barMaxWidth: 36, data: visible((s) => (s.from < 0 ? s.from - Math.min(s.to, 0) : 0)) },
       ],
     }
   }
@@ -173,6 +293,30 @@ export function buildOption(result: AnalysisResult, chart: ChartType) {
     yAxis: horizontal ? categoryAxis : valueAxis,
     series,
   }
+}
+
+/** Atténue tout sauf la valeur choisie : barres et secteurs par opacité, courbes par un repère. */
+function applyHighlight(option: ReturnType<typeof buildOption>, highlight?: string | null) {
+  if (!highlight) return option
+  const o = option as unknown as { xAxis?: { data?: string[] }; yAxis?: { data?: string[] }; series: Record<string, unknown>[] }
+  const categories = o.xAxis?.data ?? o.yAxis?.data
+  const series = o.series.map((s) => {
+    const data = Array.isArray(s.data) ? s.data : []
+    if (s.type === "line" && categories) {
+      const i = categories.indexOf(highlight)
+      return i < 0 ? s : { ...s, markLine: { silent: true, symbol: "none", label: { formatter: highlight, color: MUTED }, lineStyle: { color: PALETTE[2], width: 2 }, data: [{ xAxis: i }] } }
+    }
+    if (!["bar", "pie", "funnel", "treemap"].includes(String(s.type))) return s
+    return {
+      ...s,
+      data: data.map((v, i) => {
+        const point = (v && typeof v === "object" ? v : { value: v }) as { name?: string; value: unknown; itemStyle?: object }
+        const own = categories ? categories[i] : point.name
+        return own === highlight ? point : { ...point, itemStyle: { ...point.itemStyle, opacity: 0.25 } }
+      }),
+    }
+  })
+  return { ...option, series } as typeof option
 }
 
 /** Chiffre clé (avec écart si le résultat est une comparaison). */
@@ -246,6 +390,8 @@ type Props = {
   unit?: string | null
   className?: string
   ariaLabel?: string
+  /** Catégorie ou période à mettre en évidence ; les autres sont atténuées. */
+  highlight?: string | null
 }
 
 /**
@@ -253,11 +399,11 @@ type Props = {
  * (export PNG : `ref.current?.getEchartsInstance().getDataURL()`).
  */
 export const AnalysisChart = forwardRef<EChartsReactCore, Props>(function AnalysisChart(
-  { result, chart, height = 280, format, unit, className, ariaLabel },
+  { result, chart, height = 280, format, unit, className, ariaLabel, highlight },
   ref
 ) {
   const type: ChartType = chart ?? result.chart ?? "table"
-  const option = useMemo(() => (type === "kpi" || type === "table" || type === "pivot" || type === "map" ? null : buildOption(result, type)), [result, type])
+  const option = useMemo(() => (type === "kpi" || type === "table" || type === "pivot" || type === "map" ? null : applyHighlight(buildOption(result, type), highlight)), [result, type, highlight])
 
   if (type === "kpi") return <KpiValue result={result} format={format} unit={unit} className={className} />
   if (!option) return <ResultTable result={result} className={className} />

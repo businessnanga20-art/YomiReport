@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/format"
 import { computeWidgets, loadFilterOptions, parseSettings, sortWidgets, toWidgetRecord } from "@/lib/dashboards"
 import { INDICATOR_COLUMNS, UUID_RE, datasetVersions, loadSources, projectDatasets, toIndicatorRecord } from "@/lib/indicators"
 import { getProject } from "@/lib/projects"
-import { isExpired } from "@/lib/share"
+import { loadShareLinks } from "@/lib/share-links"
 import { canEdit } from "@/lib/roles"
 import { createClient } from "@/lib/supabase/server"
 
@@ -46,20 +46,12 @@ async function DashboardContent({ params }: { params: Params }) {
   if (!dashboard) notFound()
   const editable = canEdit(role) && !project.archived
 
-  const [{ data: widgetRows }, { data: indicatorRows }, { data: linkRows }, projectSources] = await Promise.all([
+  const [{ data: widgetRows }, { data: indicatorRows }, shareLinks, projectSources] = await Promise.all([
     supabase.from("dashboard_widgets").select("id, type, config, position").eq("dashboard_id", dashboard.id).eq("organization_id", org.id),
     editable
       ? supabase.from("indicators").select(INDICATOR_COLUMNS).eq("project_id", projectId).eq("organization_id", org.id).order("created_at")
       : Promise.resolve({ data: [] }),
-    editable
-      ? supabase
-          .from("share_links")
-          .select("id, token, expires_at, password_hash, revoked, created_at")
-          .eq("target_type", "dashboard")
-          .eq("target_id", dashboard.id)
-          .eq("organization_id", org.id)
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] as { id: string; token: string; expires_at: string | null; password_hash: string | null; revoked: boolean; created_at: string }[] }),
+    editable ? loadShareLinks("dashboard", dashboard.id) : Promise.resolve([]),
     projectDatasets(org.id, projectId),
   ])
 
@@ -80,15 +72,6 @@ async function DashboardContent({ params }: { params: Params }) {
     ),
   ])
 
-  const shareLinks = (linkRows ?? []).map((l) => ({
-    id: l.id,
-    token: l.token,
-    expires_at: l.expires_at,
-    has_password: Boolean(l.password_hash),
-    revoked: l.revoked,
-    expired: isExpired(l.expires_at),
-    created_at: l.created_at,
-  }))
   const nameOf = new Map(projectSources.map((s) => [s.datasetId, s.datasetName]))
   const indicators = (indicatorRows ?? []).map((r) => {
     const i = toIndicatorRecord(r)

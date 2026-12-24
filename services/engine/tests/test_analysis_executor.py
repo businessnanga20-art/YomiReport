@@ -378,3 +378,18 @@ def test_period_helpers():
     )
     free = DateRange(dt.date(2026, 3, 10), dt.date(2026, 3, 19))
     assert previous_range(free) == DateRange(dt.date(2026, 2, 28), dt.date(2026, 3, 9))
+
+
+def test_quartiles_for_box_plot(tmp_path):
+    import pandas as pd
+
+    path = tmp_path / "q.parquet"
+    pd.DataFrame({"r": ["A"] * 5, "v": [1.0, 2.0, 3.0, 4.0, 5.0]}).to_parquet(path)
+    plan = {
+        "measures": [{"id": a, "agg": a, "column": "v"} for a in ("min", "q1", "median", "q3", "max")],
+        "dimensions": [{"column": "r"}],
+        "chart": "boxplot",
+    }  # fmt: skip
+    result = run_plan(plan, path)
+    assert result["chart"] == "boxplot"
+    assert [result["rows"][0][a] for a in ("min", "q1", "median", "q3", "max")] == [1, 2, 3, 4, 5]

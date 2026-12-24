@@ -28,7 +28,6 @@ import {
   loadSources,
   toIndicatorRecord,
 } from "@/lib/indicators"
-import { hashPassword } from "@/lib/share"
 import type { Json } from "@/lib/supabase/database.types"
 
 const uuid = z.string().regex(UUID_RE, "Identifiant invalide.")
@@ -349,72 +348,6 @@ export async function computeDashboardAction(dashboardId: string, filters: Filte
     )
     const results = await computeWidgets(widgets, sources, parseSettings(dashboard.filters), cleanFilterState(filters))
     return { ok: true, data: results }
-  } catch (e) {
-    return fail(errorText(e))
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Partage sécurisé
-// ---------------------------------------------------------------------------
-
-export type ShareLinkView = { id: string; token: string; expires_at: string | null; has_password: boolean; revoked: boolean; expired: boolean; created_at: string }
-
-const shareInput = z.object({
-  expiresAt: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'expiration invalide.")
-    .nullable()
-    .optional(),
-  password: z.string().max(200, "200 caractères au maximum.").nullable().optional(),
-})
-
-export async function createShareLinkAction(dashboardId: string, input: z.input<typeof shareInput>): Promise<ActionResult<ShareLinkView>> {
-  const parsed = shareInput.safeParse(input)
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Paramètres invalides.")
-  const { expiresAt, password } = parsed.data
-  if (password && password.length < 6) return fail("Le mot de passe doit contenir au moins 6 caractères.", { password: "6 caractères au minimum." })
-  try {
-    const { supabase, dashboard, org } = await dashboardContext(dashboardId, { write: true })
-    let expires: string | null = null
-    if (expiresAt) {
-      // Fin de journée (heure de Paris approximée en UTC+1).
-      const d = new Date(`${expiresAt}T23:59:59+01:00`)
-      if (Number.isNaN(d.getTime()) || d.getTime() <= Date.now()) return fail("La date d'expiration doit être dans le futur.", { expiresAt: "Choisissez une date future." })
-      expires = d.toISOString()
-    }
-    const passwordHash = password ? await hashPassword(password) : null
-    const { data, error } = await supabase
-      .from("share_links")
-      .insert({ organization_id: org.id, target_type: "dashboard", target_id: dashboard.id, expires_at: expires, password_hash: passwordHash })
-      .select("id, token, expires_at, password_hash, revoked, created_at")
-      .single()
-    if (error) return fail(translateError(error.message))
-    refresh(dashboard.project_id, dashboard.id)
-    return {
-      ok: true,
-      message: "Lien de partage créé.",
-      data: { id: data.id, token: data.token, expires_at: data.expires_at, has_password: Boolean(data.password_hash), revoked: data.revoked, expired: false, created_at: data.created_at },
-    }
-  } catch (e) {
-    return fail(errorText(e))
-  }
-}
-
-export async function revokeShareLinkAction(dashboardId: string, linkId: string): Promise<ActionResult> {
-  if (!UUID_RE.test(linkId)) return fail("Lien introuvable.")
-  try {
-    const { supabase, dashboard, org } = await dashboardContext(dashboardId, { write: true })
-    const { error } = await supabase
-      .from("share_links")
-      .update({ revoked: true })
-      .eq("id", linkId)
-      .eq("target_type", "dashboard")
-      .eq("target_id", dashboard.id)
-      .eq("organization_id", org.id)
-    if (error) return fail(translateError(error.message))
-    refresh(dashboard.project_id, dashboard.id)
-    return { ok: true, message: "Lien désactivé : il ne donne plus accès au tableau de bord." }
   } catch (e) {
     return fail(errorText(e))
   }

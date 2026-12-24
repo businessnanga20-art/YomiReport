@@ -97,6 +97,14 @@ export const CHART_OPTIONS: { value: ChartType; label: string }[] = [
   { value: "pie", label: "Secteurs" },
   { value: "donut", label: "Anneau" },
   { value: "gauge", label: "Jauge" },
+  { value: "boxplot", label: "Boîte à moustaches" },
+  { value: "scatter", label: "Nuage de points" },
+  { value: "combo", label: "Barres et courbe" },
+  { value: "radar", label: "Radar" },
+  { value: "funnel", label: "Entonnoir" },
+  { value: "treemap", label: "Carte proportionnelle" },
+  { value: "heatmap", label: "Carte de chaleur" },
+  { value: "waterfall", label: "Cascade" },
   { value: "table", label: "Tableau" },
 ]
 
@@ -119,13 +127,17 @@ export const specSchema = z.object({
   denominator: part.optional().nullable(),
   filter: condition.optional().nullable(),
   group_by: z.string().max(200).optional().nullable(),
+  /** Second détail (séries d'un graphique, colonnes d'une carte de chaleur). */
+  group_by2: z.string().max(200).optional().nullable(),
+  /** Seconde mesure : somme ou moyenne d'une autre colonne (barres et courbe, nuage de points). */
+  column2: z.string().max(200).optional().nullable(),
   group_bucket: z.enum(["day", "week", "month", "quarter", "semester", "year"]).optional().nullable(),
   period_column: z.string().max(200).optional().nullable(),
   period_relative: z
     .enum(["this_month", "this_quarter", "this_semester", "this_year", "last_30_days", "last_90_days", "last_12_months", "last_month", "last_quarter", "last_year"])
     .optional()
     .nullable(),
-  chart: z.enum(["kpi", "bar", "horizontal_bar", "stacked_bar", "line", "area", "pie", "donut", "gauge", "table"]).optional().nullable(),
+  chart: z.enum(["kpi", "bar", "horizontal_bar", "stacked_bar", "line", "area", "pie", "donut", "gauge", "boxplot", "scatter", "combo", "radar", "funnel", "treemap", "heatmap", "waterfall", "table"]).optional().nullable(),
 })
 export type IndicatorSpec = z.infer<typeof specSchema>
 export type Condition = z.infer<typeof condition>
@@ -176,9 +188,18 @@ export function specError(spec: IndicatorSpec, columns: ColumnMeta[]): string | 
   }
   if (spec.filter && spec.filter.column && !condOk(spec.filter)) return "Complétez le filtre (colonne, opérateur et valeur)."
   if (spec.group_by && !has(spec.group_by)) return "La colonne de désagrégation n'existe pas dans ce jeu de données."
+  if (spec.group_by2 && (!has(spec.group_by2) || spec.group_by2 === spec.group_by)) return "Choisissez une autre colonne pour le second détail."
+  if (spec.column2 && !has(spec.column2)) return "La seconde colonne n'existe pas dans ce jeu de données."
+  const chart = spec.chart
+  if (chart && chart !== "kpi" && chart !== "gauge" && chart !== "table" && !spec.group_by) return "Ce graphique demande une désagrégation : choisissez la catégorie ou la période à détailler."
+  if (chart === "heatmap" && !spec.group_by2) return "La carte de chaleur demande un second détail (les colonnes de la grille)."
+  if (chart === "boxplot" && !["sum", "mean"].includes(spec.measure)) return "La boîte à moustaches demande une somme ou une moyenne sur une colonne numérique."
+  if ((chart === "scatter" || chart === "combo") && (!["sum", "mean"].includes(spec.measure) || !spec.column2)) return "Ce graphique compare deux colonnes numériques : choisissez une somme ou une moyenne, puis la seconde colonne."
   if (spec.period_relative && !has(spec.period_column)) return "Choisissez la colonne de dates de la période."
   return null
 }
+
+const BOX_AGGS = [["min", "Minimum"], ["q1", "Premier quartile"], ["median", "Médiane"], ["q3", "Troisième quartile"], ["max", "Maximum"]] as const
 
 /** Construit le plan d'analyse du moteur à partir de la spécification guidée. */
 export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta[]): Record<string, unknown> {
@@ -190,7 +211,9 @@ export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta
     if (p.condition && p.condition.column) m.where = [toFilter(p.condition, columns)]
     return m
   }
-  switch (spec.measure) {
+  if (spec.chart === "boxplot") {
+    for (const [agg, text] of BOX_AGGS) measures.push({ id: agg === "median" ? "valeur" : agg, agg, column: spec.column, label: text })
+  } else switch (spec.measure) {
     case "count":
       measures.push({ id: "valeur", agg: "count", label })
       break
@@ -207,6 +230,10 @@ export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta
     default:
       measures.push({ id: "valeur", agg: spec.measure, column: spec.column, label })
   }
+  if (spec.column2 && (spec.chart === "scatter" || spec.chart === "combo")) {
+    measures[0].label = spec.column
+    measures.push({ id: "valeur2", agg: spec.measure, column: spec.column2, label: spec.column2 })
+  }
   const plan: Record<string, unknown> = { title: label, measures }
   if (spec.filter && spec.filter.column) plan.filters = [toFilter(spec.filter, columns)]
   if (spec.group_by) {
@@ -214,9 +241,11 @@ export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta
     const dim: Record<string, unknown> = { column: spec.group_by }
     if (meta && isDateColumn(meta)) dim.bucket = spec.group_bucket ?? "month"
     plan.dimensions = [dim]
+    const second = columns.find((c) => c.name === spec.group_by2)
+    if (second) (plan.dimensions as unknown[]).push(isDateColumn(second) ? { column: second.name, bucket: "month" } : { column: second.name })
     if (!dim.bucket) {
       plan.sort = [{ by: "valeur", direction: "desc" }]
-      plan.limit = 50
+      plan.limit = second ? 1000 : 50
     }
   }
   if (spec.period_column && spec.period_relative) plan.period = { column: spec.period_column, relative: spec.period_relative, anchor: "data" }
@@ -228,6 +257,7 @@ export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta
 export function defaultChart(plan: Record<string, unknown>): ChartType {
   const dims = Array.isArray(plan.dimensions) ? (plan.dimensions as { bucket?: string | null }[]) : []
   if (dims.length === 0 || plan.count_groups) return "kpi"
+  if (dims.length > 1) return "stacked_bar"
   if (dims.some((d) => d.bucket)) return "line"
   return "bar"
 }

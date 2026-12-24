@@ -19,7 +19,7 @@ import { createClient } from "@/lib/supabase/server"
 
 export type DashboardSettings = { dataset_id?: string | null; date_column?: string | null; filter_columns?: string[] }
 
-export const CHART_TYPES: ChartType[] = ["kpi", "bar", "horizontal_bar", "stacked_bar", "line", "area", "pie", "donut", "table", "pivot", "gauge", "map"]
+export const CHART_TYPES: ChartType[] = ["kpi", "bar", "horizontal_bar", "stacked_bar", "line", "area", "pie", "donut", "table", "pivot", "gauge", "map", "boxplot", "scatter", "combo", "radar", "funnel", "treemap", "heatmap", "waterfall"]
 
 export function parseSettings(json: unknown): DashboardSettings {
   const s = (json ?? {}) as Record<string, unknown>

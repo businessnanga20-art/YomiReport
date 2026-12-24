@@ -15,7 +15,7 @@ from app.config import get_settings
 
 log = logging.getLogger("yomireport.ai")
 
-Feature = Literal["audit", "assistant", "rapport", "regle", "indicateur", "role"]
+Feature = Literal["audit", "assistant", "rapport", "regle", "indicateur", "role", "outil"]
 T = TypeVar("T", bound=BaseModel)
 
 # Prix indicatifs (USD par million de jetons) pour estimer le coût affiché à l'administrateur.

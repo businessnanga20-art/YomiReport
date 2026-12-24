@@ -112,6 +112,8 @@ def _py_measure(m: Measure) -> str:
         return f"{sub}[{_py(m.column)}].nunique()"
     if m.agg in {"sum", "mean", "median", "min", "max"}:
         return f"{_py_value(m, sub)}.{m.agg}()"
+    if m.agg in {"q1", "q3"}:
+        return f"{_py_value(m, sub)}.quantile({0.25 if m.agg == 'q1' else 0.75})"
     if m.agg == "share":
         cond = " & ".join(f"({_py_cond(f, 'g')})" for f in m.where)
         if m.column:
@@ -315,6 +317,9 @@ def plan_to_sql(plan: AnalysisPlan, rng: DateRange | None) -> str:
                 m.agg
             ]
             expr = f"{fn}({_sql_value(m, ref)}){filt}"
+        elif m.agg in {"q1", "q3"}:
+            q = "0.25" if m.agg == "q1" else "0.75"
+            expr = f"QUANTILE_CONT({_sql_value(m, ref)}, {q}){filt}"
         elif m.agg == "share":
             cond = " AND ".join(_sql_cond(f) for f in m.where)
             if m.column:

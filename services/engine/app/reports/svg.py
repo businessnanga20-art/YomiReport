@@ -350,7 +350,7 @@ def _measure_kind(col: dict[str, Any]) -> str:
 def chart_for_result(result: dict[str, Any], chart: str | None = None, brand: str | None = None) -> str:
     """SVG adapté à un résultat de ``run_plan`` ; chaîne vide si un tableau suffit."""
     chart = chart or result.get("chart") or "table"
-    if chart in {"kpi", "table", "pivot", "gauge", "map"}:
+    if chart in {"kpi", "table", "pivot", "gauge", "map", "boxplot", "scatter", "heatmap"}:
         return ""
     cols = result.get("columns") or []
     rows = result.get("rows") or []

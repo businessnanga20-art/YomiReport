@@ -6,7 +6,6 @@ import { CheckIcon, GitCompareArrowsIcon, LayoutDashboardIcon, Loader2Icon, More
 import { toast } from "sonner"
 
 import {
-  type ShareLinkView,
   computeDashboardAction,
   deleteDashboardAction,
   removeWidgetAction,
@@ -25,7 +24,7 @@ import { AddWidgetDialog, type IndicatorChoice } from "./add-widget-dialog"
 import { DashboardGrid } from "./dashboard-grid"
 import { GlobalFilters } from "./global-filters"
 import { type SettingsValue, SettingsDialog } from "./settings-dialog"
-import { ShareDialog } from "./share-dialog"
+import { ShareDialog, type ShareLinkView } from "@/components/share/share-dialog"
 import { EMPTY_FILTERS, type FilterOptions, type FilterState, type WidgetOutcome, type WidgetRecord, packPositions } from "./types"
 import type { WidgetPatch } from "./widget-card"
 
@@ -205,7 +204,7 @@ export function DashboardWorkspace({
                   </DialogContent>
                 </Dialog>
               )}
-              {editable && <ShareDialog dashboardId={dashboard.id} links={shareLinks} />}
+              {editable && <ShareDialog target={{ type: "dashboard", id: dashboard.id }} links={shareLinks} />}
               {editable && (
                 <Button className="h-9" onClick={() => setEditing(true)}>
                   <PencilIcon data-icon="inline-start" />

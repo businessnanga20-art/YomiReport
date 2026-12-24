@@ -83,6 +83,8 @@ AGG_LABELS = {
     "median": "Médiane de",
     "min": "Minimum de",
     "max": "Maximum de",
+    "q1": "Premier quartile de",
+    "q3": "Troisième quartile de",
     "share": "Part des lignes",
     "percent_of_total": "Part du total",
     "ratio": "Rapport",
@@ -385,6 +387,11 @@ def _build(plan: AnalysisPlan, ctx: _Ctx, rng: DateRange | None, ref: dt.date) -
             ]
             v = _value_expr(m.column or "", m.transform, ctx, ref)
             agg_select.append(f"{fn}({v}){filt} as {alias}")
+            calc[m.id] = alias
+        elif m.agg in {"q1", "q3"}:
+            v = _value_expr(m.column or "", m.transform, ctx, ref)
+            q = "0.25" if m.agg == "q1" else "0.75"
+            agg_select.append(f"quantile_cont({v}, {q}){filt} as {alias}")
             calc[m.id] = alias
         elif m.agg == "share":
             cond = _where(m.where, ctx)
