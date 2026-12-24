@@ -26,7 +26,9 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { AgentsShowcase } from "@/components/marketing/agents-showcase"
 import { BeforeAfter } from "@/components/marketing/before-after"
+import { ConnectorGrid } from "@/components/marketing/connector-grid"
 import { HeroAuditDemo } from "@/components/marketing/hero-audit-demo"
 import { Pillars } from "@/components/marketing/pillars"
 import { WithPublicPlans } from "@/components/marketing/live-plans"
@@ -40,6 +42,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { buttonVariants } from "@/components/ui/button"
+import { CONNECTORS } from "@/lib/connections"
 import { cn } from "@/lib/utils"
 
 const HOME_DESCRIPTION =
@@ -255,6 +258,32 @@ export default function HomePage() {
           description="Chaque étape est pensée pour que le résultat soit juste, compréhensible et reproductible."
         />
         <Pillars />
+      </Section>
+
+      {/* CONNECTEURS ------------------------------------------------ */}
+      <Section id="connecteurs">
+        <SectionHeading
+          eyebrow="Connecteurs"
+          title="Vos outils restent en place, vos analyses se rejoignent ici"
+          description={`${CONNECTORS.length} services à relier avec vos propres identifiants, chiffrés. Une tâche programmée peut ensuite actualiser vos données.`}
+        />
+        <ConnectorGrid />
+        <div className="mt-10 text-center">
+          <Link href="/connecteurs" className={cn(buttonVariants({ variant: "outline" }), "h-10 px-4")}>
+            Voir tous les connecteurs
+            <ArrowRightIcon data-icon="inline-end" />
+          </Link>
+        </div>
+      </Section>
+
+      {/* AGENTS ----------------------------------------------------- */}
+      <Section id="agents" className="border-t bg-card/30">
+        <SectionHeading
+          eyebrow="Agents"
+          title="Un analyste réglé sur votre façon de travailler"
+          description="Écrivez une fois vos consignes, votre vocabulaire et vos vérifications. L'agent les applique à chaque question et à chaque tâche programmée."
+        />
+        <AgentsShowcase />
       </Section>
 
       {/* AVANT / APRÈS ---------------------------------------------- */}

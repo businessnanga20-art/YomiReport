@@ -23,25 +23,34 @@ HUBSPOT_OBJECTS = {"contacts": "Contacts", "companies": "Entreprises", "deals": 
 MAX_PROPERTIES = 60
 
 
-def _get(client: httpx.Client, url: str, service: str, params: Any = None) -> Any:
+def _send(
+    client: httpx.Client, method: str, url: str, service: str, *, refused: tuple[int, ...] = (401, 403), accepted: tuple[int, ...] = (200,), **options: Any
+) -> Any:
+    """Appel JSON : réessaie si le service limite le débit et traduit chaque refus."""
     for attempt in range(3):
         try:
-            r = client.get(url, params=params)
+            r = client.request(method, url, **options)
+        except httpx.ConnectError as exc:
+            raise SourceError(f"{service} ne répond pas à cette adresse. Vérifiez-la, ou réessayez dans quelques minutes.") from exc
         except httpx.HTTPError as exc:
             raise SourceError(f"{service} ne répond pas pour le moment. Réessayez dans quelques minutes.") from exc
         if r.status_code != 429:
             break
         time.sleep(2 * (attempt + 1))
-    if r.status_code in (401, 403):
-        raise SourceError(f"{service} refuse l'accès : vérifiez le jeton et les autorisations qui lui sont données.")
+    if r.status_code in refused:
+        raise SourceError(f"{service} refuse l'accès : vérifiez les identifiants et les autorisations qui leur sont données.")
     if r.status_code == 404:
         raise SourceError(f"Cet élément est introuvable dans {service}.")
-    if r.status_code != 200:
+    if r.status_code not in accepted:
         raise SourceError(f"{service} a renvoyé une erreur. Réessayez dans quelques minutes.")
     try:
         return r.json()
     except ValueError as exc:
         raise SourceError(f"La réponse de {service} est illisible.") from exc
+
+
+def _get(client: httpx.Client, url: str, service: str, params: Any = None) -> Any:
+    return _send(client, "GET", url, service, params=params)
 
 
 def _client(token: str | None = None, transport: httpx.BaseTransport | None = None) -> httpx.Client:

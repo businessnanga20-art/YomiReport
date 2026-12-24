@@ -5,6 +5,7 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { saveAutomationAction } from "@/app/(app)/projets/[projectId]/taches/actions"
+import { AgentPicker } from "@/components/assistant/agent-picker"
 import { Field, FormAlert } from "@/components/forms/field"
 import { SubmitButton } from "@/components/forms/submit-button"
 import { Button } from "@/components/ui/button"
@@ -185,17 +186,15 @@ function StepFields({ id, step, options, onChange }: { id: string; step: Automat
     case "question":
       return (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid items-start gap-3 sm:grid-cols-2">
             {dataset}
             <Field id={`${id}-a`} label="Agent">
-              <NativeSelect id={`${id}-a`} className="[&_select]:h-9" value={step.agent_id ?? ""} onChange={(e) => onChange({ ...step, agent_id: e.target.value || null })}>
-                <option value="">Assistant général</option>
-                {options.agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              <AgentPicker
+                id={`${id}-a`}
+                agents={options.agents}
+                value={[step.agent_id, ...(step.specialist_ids ?? [])].filter((a): a is string => Boolean(a))}
+                onChange={([agent_id = null, ...specialist_ids]) => onChange({ ...step, agent_id, specialist_ids })}
+              />
             </Field>
           </div>
           <Field id={`${id}-q`} label="Question" hint="Chaque passage consomme une question de votre quota mensuel.">

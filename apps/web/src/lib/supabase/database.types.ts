@@ -68,10 +68,13 @@ export type Database = {
       }
       agents: {
         Row: {
+          business_context: string | null
           checks: string[]
           created_at: string
           created_by: string | null
+          depth: string
           description: string | null
+          focus: string
           id: string
           instructions: string
           name: string
@@ -81,10 +84,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          business_context?: string | null
           checks?: string[]
           created_at?: string
           created_by?: string | null
+          depth?: string
           description?: string | null
+          focus?: string
           id?: string
           instructions: string
           name: string
@@ -93,10 +99,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          business_context?: string | null
           checks?: string[]
           created_at?: string
           created_by?: string | null
+          depth?: string
           description?: string | null
+          focus?: string
           id?: string
           instructions?: string
           name?: string
@@ -822,6 +831,7 @@ export type Database = {
       }
       context_entries: {
         Row: {
+          agent_id: string | null
           body: string
           created_at: string
           created_by: string | null
@@ -834,6 +844,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agent_id?: string | null
           body: string
           created_at?: string
           created_by?: string | null
@@ -845,6 +856,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          agent_id?: string | null
           body?: string
           created_at?: string
           created_by?: string | null
@@ -856,6 +868,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "context_entries_agent_fk"
+            columns: ["agent_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "context_entries_created_by_fkey"
             columns: ["created_by"]

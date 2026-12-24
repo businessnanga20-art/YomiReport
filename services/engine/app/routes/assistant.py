@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from typing import Any
+from typing import Annotated, Any
 
 import pyarrow.parquet as pq
 from fastapi import APIRouter, HTTPException
@@ -48,6 +48,9 @@ class MissionIn(BaseModel):
     previous: PreviousIn | None = None
     project_id: str | None = Field(default=None, pattern=_UUID)
     agent_id: str | None = Field(default=None, pattern=_UUID)
+    specialist_ids: list[Annotated[str, Field(pattern=_UUID)]] = Field(
+        default_factory=list, max_length=4
+    )
     today: dt.date | None = None
 
 
@@ -112,10 +115,9 @@ def mission(body: MissionIn) -> dict[str, Any]:
             path = ensure_local(supa, body.storage_path)
             columns = _load_columns(supa, org, body.version_id)
             anomalies = _load_anomalies(supa, org, body.version_id)
-            context, agent = (
-                load_ai_context(supa, org, body.project_id, body.agent_id)
-                if body.project_id
-                else ([], None)
+            ids = [body.agent_id, *body.specialist_ids] if body.agent_id else []
+            context, agents = (
+                load_ai_context(supa, org, body.project_id, ids) if body.project_id else ([], [])
             )
         except SupabaseError as exc:
             log.error("Mission %s : chargement impossible : %s", body.mission_id, exc)
@@ -135,7 +137,8 @@ def mission(body: MissionIn) -> dict[str, Any]:
             previous=body.previous.model_dump() if body.previous else None,
             today=body.today,
             business_context=context,
-            agent=agent,
+            agent=agents[0] if agents else None,
+            specialists=agents[1:],
         )
         outcome = run_mission(inp, supa=supa).to_dict()
         outcome["result_summary"] = {

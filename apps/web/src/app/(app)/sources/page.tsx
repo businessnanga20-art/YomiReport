@@ -4,7 +4,7 @@ import { Suspense } from "react"
 import { PageHeader } from "@/components/app-shell/app-shell"
 import { PageSkeleton } from "@/components/app-shell/app-shell-skeleton"
 import { requireOrg } from "@/lib/auth"
-import type { ConnectionConfig } from "@/lib/connections"
+import { type ConnectionConfig, isDatabase } from "@/lib/connections"
 import { formatDate } from "@/lib/format"
 import { getPlanState } from "@/lib/limits"
 import { createClient } from "@/lib/supabase/server"
@@ -30,7 +30,8 @@ async function SourcesContent() {
           id: c.id,
           kind: c.kind,
           name: c.name,
-          detail: config.host ? `${config.database} sur ${config.host}` : null,
+          preset: config.preset ?? c.kind,
+          detail: isDatabase(c.kind) ? `${config.database} sur ${config.host}` : (config.site ?? config.host ?? config.project ?? config.account ?? null),
           createdAt: formatDate(c.created_at),
           datasets: (used ?? []).filter((d) => d.connection_id === c.id).length,
         }
@@ -41,8 +42,8 @@ async function SourcesContent() {
 
 export default function SourcesPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-8">
-      <PageHeader title="Sources" description="Services reliés à votre organisation. Dans un projet, choisissez ensuite « Connecter une source » pour importer une table." />
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
+      <PageHeader title="Sources" description="Services reliés à votre organisation. Dans un projet, choisissez ensuite « Connecter une source » pour importer une table, un rapport ou un fichier." />
       <Suspense fallback={<PageSkeleton rows={2} />}>
         <SourcesContent />
       </Suspense>

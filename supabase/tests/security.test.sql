@@ -782,6 +782,27 @@ begin
 
     reset role;
 
+    -- ===== Agents et contexte (26/12/2026) ===================================
+    perform set_config('test.agent_a', (select id::text from public.agents where organization_id = org_a limit 1), true);
+    perform set_config('test.agent_b', (select id::text from public.agents where organization_id = org_b limit 1), true);
+    perform set_config('request.jwt.claims', json_build_object('sub', u_a_analyst, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin
+      insert into public.context_entries (organization_id, kind, title, body, agent_id)
+        values (org_a, 'definition', 'x', 'x', current_setting('test.agent_b')::uuid);
+      t_ok := false; t_detail := 'écriture acceptée';
+    exception when foreign_key_violation then t_ok := true; t_detail := sqlstate;
+      when others then t_ok := false; t_detail := sqlstate || ' ' || sqlerrm;
+    end;
+    t_name := 'Contexte : impossible de le rattacher à l''agent d''une autre organisation';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+
+    update public.agents set depth = 'concise', focus = 'conseils', business_context = 'x' where true;
+    get diagnostics n = row_count;
+    t_name := 'Agents : les nouveaux réglages ne modifient que ceux de l''organisation'; t_ok := n = 1; t_detail := n || ' ligne(s)';
+    r_ok := r_ok || t_ok; r_name := r_name || t_name; r_detail := r_detail || t_detail;
+    reset role;
+
     -- ===== Nouveautés du 25/12/2026 =========================================
     perform set_config('request.jwt.claims', json_build_object('sub', u_a_analyst, 'role', 'authenticated')::text, true);
     set local role authenticated;

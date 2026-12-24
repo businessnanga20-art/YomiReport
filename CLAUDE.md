@@ -43,4 +43,5 @@
 - [x] Phases 4 à 12 — audit, corrections, Kobo, indicateurs et tableaux de bord, rapports, assistant, super-admin, abonnements, confidentialité (20/12/2026)
 - [x] Ajouts après comparaison avec Better Analyst (24/12/2026, demandés par le propriétaire) : présentations PowerPoint, découvertes automatiques, alertes sur indicateurs, Google Sheets
 - [x] Autres fonctionnalités de Better Analyst (24/12/2026, demandées par le propriétaire) : boîte à outils, récits, sources externes, tâches programmées, agents et contexte métier, commentaires, notifications, projets privés, historique, charte, intégration sur un autre site. En ligne depuis le 24/12/2026.
+- [x] Connecteurs et agents enrichis (24/12/2026, demandés par le propriétaire) : galerie de 25 connecteurs, modèles d'agents, agents d'appui, contexte par agent, page publique `/connecteurs`. Pas encore en ligne.
 - [ ] Phase 13 — Mise en ligne : guide prêt dans `docs/MISE-EN-LIGNE.md`, décidée et menée par le propriétaire

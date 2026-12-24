@@ -1,6 +1,6 @@
 -- =============================================================================
 -- YomiReport — Installation complète de la base de PRODUCTION
--- Généré automatiquement à partir de supabase/migrations (16 migrations).
+-- Généré automatiquement à partir de supabase/migrations (17 migrations).
 -- À coller en une fois dans Supabase → SQL Editor → Run, sur un projet VIDE.
 -- Tout s'exécute dans une seule transaction : en cas d'erreur, rien n'est appliqué.
 -- Ne contient aucun compte de démonstration.
@@ -3070,6 +3070,34 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- Migration 20261226090000_connectors_agents.sql
+-- ---------------------------------------------------------------------------
+-- Connecteurs supplémentaires (identifiants fournis par le client) et agents enrichis.
+
+alter table public.connections drop constraint connections_kind_check;
+alter table public.connections add constraint connections_kind_check check (kind in (
+  'postgresql', 'mysql', 'sqlserver', 'airtable', 'hubspot', 'slack',
+  'google_analytics', 'search_console', 'google_ads', 'meta_ads', 'tableau', 'powerbi',
+  'google_drive', 'dropbox', 'onedrive', 'sharepoint', 'bigquery', 'snowflake', 'databricks',
+  'salesforce', 'stripe'));
+
+-- Présentation des réponses d'un agent, et faits que l'agent doit connaître.
+alter table public.agents
+  add column business_context text check (char_length(business_context) <= 8000),
+  add column depth  text not null default 'equilibree' check (depth in ('concise', 'equilibree', 'detaillee')),
+  add column focus  text not null default 'equilibre' check (focus in ('equilibre', 'graphiques', 'chiffres', 'conseils'));
+
+-- Un document ou une définition peut être réservé à un agent.
+alter table public.context_entries
+  add column agent_id uuid,
+  add constraint context_entries_agent_fk foreign key (agent_id, organization_id)
+    references public.agents (id, organization_id) on delete cascade;
+create index context_entries_agent_idx on public.context_entries (agent_id, organization_id);
+
+grant insert (business_context, depth, focus), update (business_context, depth, focus) on public.agents to authenticated;
+grant insert (agent_id), update (agent_id) on public.context_entries to authenticated;
+
 -- Historique des migrations (compatible avec « supabase db push » ensuite)
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (
@@ -3093,7 +3121,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261220000400', 'privacy'),
   ('20261221220001', 'lock_trigger_functions'),
   ('20261224100000', 'alerts_sheets_presentations'),
-  ('20261225090000', 'workspace_features')
+  ('20261225090000', 'workspace_features'),
+  ('20261226090000', 'connectors_agents')
 on conflict (version) do nothing;
 
 commit;

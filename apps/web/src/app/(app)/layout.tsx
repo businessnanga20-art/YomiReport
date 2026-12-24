@@ -18,7 +18,7 @@ export const instant = false
 
 async function AuthedShell({ children }: { children: React.ReactNode }) {
   const ctx = await getAppContext()
-  if (!ctx) redirect("/connexion")
+  if (!ctx) redirect("/connexion?erreur=session")
   if (!ctx.org || !ctx.role) redirect("/organisation/nouvelle")
 
   const session: ShellSession = {

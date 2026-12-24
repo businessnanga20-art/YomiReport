@@ -15,7 +15,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 async function connection(orgId: string, id: string) {
   const { data } = await createAdminClient().from("connections").select("id, kind, name, config, secret_encrypted").eq("id", id).eq("organization_id", orgId).maybeSingle()
   if (!data) throw new Error("Connexion introuvable.")
-  return { ...data, config: (data.config ?? {}) as ConnectionConfig }
+  const { preset: _, ...config } = (data.config ?? {}) as ConnectionConfig
+  return { ...data, config }
 }
 
 export async function listTablesAction(projectId: string, connectionId: string): Promise<ActionResult<SourceTable[]>> {
@@ -49,7 +50,7 @@ const importSchema = z.object({
   name: z.string().trim().min(1, "Donnez un nom au jeu de données.").max(200, "200 caractères au maximum."),
   auto: z.boolean(),
   source: z.union([
-    z.object({ connection_id: z.string().regex(UUID_RE), schema: z.string().max(200), table: z.string().min(1, "Choisissez une table.").max(200) }),
+    z.object({ connection_id: z.string().regex(UUID_RE), schema: z.string().max(400), table: z.string().min(1, "Choisissez un élément à importer.").max(400) }),
     z.object({
       indicators: z.array(z.string().regex(/^[A-Z0-9.]+$/)).min(1, "Choisissez au moins un indicateur.").max(10, "10 indicateurs au maximum."),
       countries: z.array(z.string().regex(/^[A-Z]{3}$/)).min(1, "Choisissez au moins un pays.").max(60, "60 pays au maximum."),

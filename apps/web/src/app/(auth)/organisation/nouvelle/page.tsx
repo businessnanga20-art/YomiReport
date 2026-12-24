@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Nouvelle organisation" }
 
 export default async function NewOrganizationPage() {
   const ctx = await getAppContext()
-  if (!ctx) redirect("/connexion")
+  if (!ctx) redirect("/connexion?erreur=session")
   const hasOrgs = ctx.orgs.length > 0
 
   return (

@@ -77,7 +77,7 @@ function SourceForm({ projectId, connections, close }: { projectId: string; conn
     e.preventDefault()
     setError(null)
     const picked = tables?.[Number(table)]
-    if (from !== PUBLIC && (table === "" || !picked)) return setError("Choisissez une table.")
+    if (from !== PUBLIC && (table === "" || !picked)) return setError("Choisissez un élément à importer.")
     start(async () => {
       const source = picked ? { connection_id: from, schema: picked.schema, table: picked.table } : { indicators, countries, ...years }
       const res = await importSourceAction(projectId, { name, auto, source })
@@ -95,7 +95,7 @@ function SourceForm({ projectId, connections, close }: { projectId: string; conn
         label="Source"
         hint={
           <>
-            Pour relier une base de données, Airtable ou HubSpot, ouvrez <Link href="/sources" className="underline underline-offset-4">Sources</Link>.
+            Pour relier un service (base de données, Google, Microsoft, Salesforce…), ouvrez <Link href="/sources" className="underline underline-offset-4">Sources</Link>.
           </>
         }
       >
@@ -116,7 +116,7 @@ function SourceForm({ projectId, connections, close }: { projectId: string; conn
         </p>
       )}
       {from !== PUBLIC && tables && (
-        <Field id="src-table" label="Table">
+        <Field id="src-table" label="Table, rapport ou fichier">
           <NativeSelect
             id="src-table"
             className="[&_select]:h-9"
@@ -126,7 +126,7 @@ function SourceForm({ projectId, connections, close }: { projectId: string; conn
               setName(tables[Number(e.target.value)]?.label.slice(0, 200) ?? "")
             }}
           >
-            <option value="">{tables.length ? "Choisir…" : "Aucune table lisible avec ce compte"}</option>
+            <option value="">{tables.length ? "Choisir…" : "Rien de lisible avec ce compte"}</option>
             {tables.map((t, i) => (
               <option key={`${t.schema}.${t.table}`} value={i}>
                 {t.label}

@@ -62,6 +62,7 @@ class Question(_Step):
     dataset_id: Uuid
     question: str = Field(min_length=3, max_length=2000)
     agent_id: Uuid | None = None
+    specialist_ids: list[Uuid] = Field(default_factory=list, max_length=4)
 
 
 class Notify(_Step):
@@ -268,7 +269,8 @@ def _question(run: _Run, s: Question) -> str:
 
     d = run.dataset(s.dataset_id)
     version = run.version(d)
-    context, agent = load_ai_context(run.ctx.supa, run.ctx.organization_id, run.project_id, s.agent_id)
+    ids = [s.agent_id, *s.specialist_ids] if s.agent_id else []
+    context, agents = load_ai_context(run.ctx.supa, run.ctx.organization_id, run.project_id, ids)
     outcome = run_mission(
         MissionInput(
             question=s.question,
@@ -279,7 +281,8 @@ def _question(run: _Run, s: Question) -> str:
             row_count=version.get("row_count"),
             dataset_name=d["name"],
             business_context=context,
-            agent=agent,
+            agent=agents[0] if agents else None,
+            specialists=agents[1:],
         ),
         supa=run.ctx.supa,
     ).to_dict()

@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { AgentPicker } from "@/components/assistant/agent-picker"
 import { AnalysisAnswer } from "@/components/assistant/analysis-answer"
 import { CleaningAnswer } from "@/components/assistant/cleaning-answer"
 import { EXAMPLES, type DatasetOption, type MissionView, type Quota, type TargetOption } from "@/components/assistant/types"
@@ -36,6 +37,7 @@ type Props = {
   dashboards: TargetOption[]
   reports: TargetOption[]
   agents: { id: string; name: string; starters: string[] }[]
+  initialAgentId: string | null
 }
 
 const STAGES = [
@@ -92,13 +94,15 @@ export function AssistantWorkspace({
   dashboards: initialDashboards,
   reports: initialReports,
   agents,
+  initialAgentId,
 }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const [missions, setMissions] = useState(initialMissions)
   const [quota, setQuota] = useState(initialQuota)
   const [datasetId, setDatasetId] = useState(initialDatasetId)
-  const [agentId, setAgentId] = useState("")
+  // Le premier agent dirige, les suivants viennent en appui.
+  const [agentIds, setAgentIds] = useState<string[]>(initialAgentId ? [initialAgentId] : [])
   const [question, setQuestion] = useState(initialQuestion)
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [dashboards, setDashboards] = useState(initialDashboards)
@@ -125,7 +129,8 @@ export function AssistantWorkspace({
         datasetId,
         question: q,
         previousMissionId,
-        agentId: agentId || null,
+        agentId: agentIds[0] ?? null,
+        specialistIds: agentIds.slice(1),
       })
       setPendingQuestion(null)
       if (!res.ok) {
@@ -160,12 +165,12 @@ export function AssistantWorkspace({
 
   const readOnly = archived
   const current = datasets.find((d) => d.id === datasetId)
-  const starters = agents.find((a) => a.id === agentId)?.starters ?? []
+  const starters = agents.find((a) => a.id === agentIds[0])?.starters ?? []
 
   return (
     <div className="flex min-h-[calc(100dvh-16rem)] flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <DatabaseIcon className="size-4 shrink-0 text-brand-accent" aria-hidden />
           {datasets.length > 1 ? (
             <NativeSelect
@@ -183,16 +188,7 @@ export function AssistantWorkspace({
           ) : (
             <span className="truncate text-sm font-medium">{current?.name}</span>
           )}
-          {agents.length > 0 && (
-            <NativeSelect aria-label="Agent" className="w-56 max-w-full [&_select]:h-9" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-              <option value="">Assistant général</option>
-              {agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
+          {agents.length > 0 && <AgentPicker agents={agents} value={agentIds} onChange={setAgentIds} />}
           {current?.rowCount != null && <span className="text-sm text-muted-foreground">{formatNumber(current.rowCount)} lignes</span>}
         </div>
         <p className={cn("text-sm", exhausted ? "text-destructive" : "text-muted-foreground")}>

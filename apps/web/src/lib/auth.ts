@@ -140,7 +140,7 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
 /** Exige un utilisateur connecté ; sinon redirige vers la connexion. */
 export async function requireUser(): Promise<SessionUser> {
   const user = await getSessionUser()
-  if (!user) redirect("/connexion")
+  if (!user) redirect("/connexion?erreur=session")
   return user
 }
 
@@ -150,7 +150,7 @@ export async function requireUser(): Promise<SessionUser> {
  */
 export async function requireSuperAdmin(): Promise<SessionUser> {
   const user = await getSessionUser()
-  if (!user) redirect("/connexion?suite=/admin")
+  if (!user) redirect("/connexion?erreur=session&suite=/admin")
   if (!user.isSuperAdmin) redirect("/projets?acces=refuse")
   return user
 }
@@ -158,7 +158,7 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
 /** Exige une organisation courante (et éventuellement un rôle). */
 export async function requireOrg(roles?: Role[]): Promise<AppContext & { org: OrgSummary; role: Role }> {
   const ctx = await getAppContext()
-  if (!ctx) redirect("/connexion")
+  if (!ctx) redirect("/connexion?erreur=session")
   if (!ctx.org || !ctx.role) redirect("/organisation/nouvelle")
   if (roles && !roles.includes(ctx.role)) redirect("/projets?acces=refuse")
   return ctx as AppContext & { org: OrgSummary; role: Role }

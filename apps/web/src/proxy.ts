@@ -9,6 +9,7 @@ const PUBLIC_PREFIXES = [
   "/invitation",
   "/auth",
   "/tarifs",
+  "/connecteurs",
   "/securite",
   "/conditions",
   "/confidentialite",
@@ -23,7 +24,7 @@ const PUBLIC_PREFIXES = [
 
 /** Accessibles même en maintenance (connexion du super-admin, pages publiques). */
 const MAINTENANCE_ALLOWED = ["/connexion", "/auth", "/maintenance", "/api/cron", "/api/paiements/webhook", "/tarifs",
-  "/securite", "/conditions", "/confidentialite", "/accord-traitement-donnees"]
+  "/connecteurs", "/securite", "/conditions", "/confidentialite", "/accord-traitement-donnees"]
 
 /** Le mode maintenance est relu au plus toutes les 30 secondes par instance. */
 let maintenanceCache: { value: boolean; at: number } | null = null
@@ -136,6 +137,14 @@ export async function proxy(request: NextRequest) {
       url.search = ""
       return NextResponse.redirect(url)
     }
+  }
+
+  // Compte supprimé ou suspendu : le jeton est encore valide mais les pages refusent l'accès.
+  // On efface la session, sinon /connexion et /projets se renverraient l'un à l'autre sans fin.
+  if (signedIn && pathname === "/connexion" && request.nextUrl.searchParams.get("erreur") === "session") {
+    for (const { name } of request.cookies.getAll()) if (/^sb-.+-auth-token/.test(name)) response.cookies.set(name, "", { path: "/", maxAge: 0 })
+    response.headers.set("Content-Security-Policy", "frame-ancestors 'self'")
+    return response
   }
 
   if (signedIn && GUEST_ONLY.some((p) => pathname === p)) {

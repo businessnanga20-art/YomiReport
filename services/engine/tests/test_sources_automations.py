@@ -239,13 +239,22 @@ def test_context_and_agent_are_scoped_and_masked():
     entry = {"organization_id": ORG, "kind": "regle", "title": "CA", "body": "Hors taxes. Contact : awa@exemple.com"}
     supa = Supa(
         context_entries=[{**entry, "project_id": None}, {**entry, "project_id": OTHER, "title": "Secret"}, {**entry, "organization_id": OTHER, "project_id": None, "title": "Autre"}],
-        agents=[{"id": A, "organization_id": ORG, "name": "Finance", "instructions": "Sois bref.", "checks": ["Montants négatifs"]}],
+        agents=[
+            {"id": A, "organization_id": ORG, "name": "Finance", "instructions": "Sois bref.", "checks": ["Montants négatifs"], "depth": "concise", "focus": "chiffres", "business_context": "Exercice clos en juin. Appeler awa@exemple.com"},
+            {"id": C, "organization_id": ORG, "name": "Qualité", "instructions": "Cherche les doublons.", "depth": "detaillee"},
+            {"id": D, "organization_id": OTHER, "name": "Voisin", "instructions": "x"},
+        ],
     )
-    context, agent = load_ai_context(supa, ORG, P, A)
+    supa.t["context_entries"].append({**entry, "project_id": None, "agent_id": C, "title": "Note qualité"})
+    context, agents = load_ai_context(supa, ORG, P, [A])
     assert [c["title"] for c in context] == ["CA"]
-    assert load_ai_context(supa, OTHER, P, A)[1] is None
-    text = "\n".join(guidance(MissionInput(question="?", columns=[], path=None, organization_id=ORG, business_context=context, agent=agent)))
+    assert load_ai_context(supa, OTHER, P, [A])[1] == []
+    context, agents = load_ai_context(supa, ORG, P, [A, C, D, A])
+    assert [a["name"] for a in agents] == ["Finance", "Qualité"] and context[0]["title"] == "Note qualité"
+    text = "\n".join(guidance(MissionInput(question="?", columns=[], path=None, organization_id=ORG, business_context=context, agent=agents[0], specialists=agents[1:])))
     assert "Sois bref." in text and "Montants négatifs" in text and "awa@exemple.com" not in text
+    assert "Exercice clos en juin" in text and "Cherche les doublons" in text
+    assert "concise" in text and "détaillée" not in text, "seul l'agent principal fixe la présentation"
 
 
 def test_alert_notification_uses_audience(monkeypatch):

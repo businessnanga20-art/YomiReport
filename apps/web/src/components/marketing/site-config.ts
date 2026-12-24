@@ -26,6 +26,8 @@ export const FOUNDER_LINKS = {
 /** Navigation principale des pages publiques. */
 export const publicNav = [
   { href: "/#fonctionnalites", label: "Fonctionnalités" },
+  { href: "/connecteurs", label: "Connecteurs" },
+  { href: "/#agents", label: "Agents" },
   { href: "/#domaines", label: "Domaines" },
   { href: "/tarifs", label: "Tarifs" },
   { href: "/securite", label: "Sécurité" },
@@ -35,6 +37,7 @@ export const publicNav = [
 export const publicRoutes = [
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/tarifs", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/connecteurs", priority: 0.8, changeFrequency: "monthly" },
   { path: "/securite", priority: 0.8, changeFrequency: "monthly" },
   { path: "/inscription", priority: 0.7, changeFrequency: "yearly" },
   { path: "/connexion", priority: 0.5, changeFrequency: "yearly" },

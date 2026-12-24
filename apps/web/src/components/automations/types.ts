@@ -5,7 +5,7 @@ export type AutomationStep =
   | { type: "discoveries"; dataset_id: string }
   | { type: "indicators" }
   | { type: "report"; report_id: string }
-  | { type: "question"; dataset_id: string; question: string; agent_id?: string | null }
+  | { type: "question"; dataset_id: string; question: string; agent_id?: string | null; specialist_ids?: string[] }
   | { type: "notify"; to: "equipe" | "moi"; connection_id?: string | null; message: string }
   | { type: "export"; dataset_id: string; connection_id: string; table: string }
 

@@ -7,7 +7,7 @@ from typing import Any
 
 import pandas as pd
 
-from app.sources import databases, web
+from app.sources import cloud, databases, web
 from app.sources.base import SourceError
 
 DEFAULT_LIMIT = 200_000
@@ -21,6 +21,8 @@ def check_connection(kind: str, config: dict[str, Any], secret: str) -> list[dic
         return web.airtable_tables(secret)
     if kind == "hubspot":
         return web.hubspot_tables(secret)
+    if kind in cloud.READERS:
+        return cloud.tables(kind, config, secret)
     if kind == "slack":
         web.send_slack(secret, "YomiReport est connecté : vos tâches programmées pourront écrire dans ce canal.")
         return []
@@ -40,6 +42,8 @@ def load_source(kind: str, config: dict[str, Any], secret: str, source: dict[str
         return web.airtable_read(secret, schema, table, limit + 1)
     if kind == "hubspot":
         return web.hubspot_read(secret, table, limit + 1)
+    if kind in cloud.READERS:
+        return cloud.read(kind, config, secret, schema, table, limit + 1)
     raise SourceError("Cette connexion ne fournit pas de données.")
 
 

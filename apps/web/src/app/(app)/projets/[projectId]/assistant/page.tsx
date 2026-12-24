@@ -98,6 +98,7 @@ export default async function AssistantPage({
         dashboards={dashboards ?? []}
         reports={reports ?? []}
         agents={agents ?? []}
+        initialAgentId={(agents ?? []).find((a) => a.id === sp.agent)?.id ?? null}
       />
     </div>
   )

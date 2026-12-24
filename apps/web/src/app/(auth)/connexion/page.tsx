@@ -7,6 +7,7 @@ export const metadata: Metadata = { title: "Connexion" }
 
 const MESSAGES: Record<string, string> = {
   lien: "Ce lien n'est plus valide (déjà utilisé ou expiré). Connectez-vous ou demandez un nouveau lien.",
+  session: "Votre session est terminée. Reconnectez-vous ; si votre compte a été suspendu, contactez l'administrateur de votre organisation.",
   suspendu: "Votre compte est suspendu. Contactez l'administrateur de votre organisation.",
 }
 

@@ -142,6 +142,8 @@ class MissionInput:
     # Définitions et règles écrites par l'organisation, et agent choisi.
     business_context: list[dict[str, Any]] = field(default_factory=list)
     agent: dict[str, Any] | None = None
+    # Agents d'appui, par ordre de priorité.
+    specialists: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -193,24 +195,51 @@ MAX_CONTEXT_CHARS = 12_000
 CONTEXT_KINDS = {"definition": "Définition", "regle": "Règle de calcul", "document": "Document"}
 
 
-def load_ai_context(supa: Any, org: str, project_id: str, agent_id: str | None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
-    """Contexte métier de l'organisation et du projet, et agent demandé (toujours dans la même organisation)."""
+DEPTHS = {
+    "concise": "Réponds de façon concise : l'essentiel, sans détour.",
+    "detaillee": "Réponds de façon détaillée : méthode, chiffres utiles et précautions de lecture.",
+}
+FOCUS = {
+    "graphiques": "Choisis de préférence un graphique lisible pour présenter le résultat.",
+    "chiffres": "Mets en avant les chiffres exacts et un tableau plutôt qu'un graphique.",
+    "conseils": "Mets en avant ce que le résultat implique et la prochaine vérification utile, sans affirmer une cause non démontrée.",
+}
+MAX_AGENTS = 5
+
+
+def load_ai_context(
+    supa: Any, org: str, project_id: str, agent_ids: list[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Contexte métier et agents demandés, le principal en premier (toujours dans la même organisation)."""
+    ids = list(dict.fromkeys(agent_ids))[:MAX_AGENTS]
     rows = supa.select("context_entries", {"organization_id": f"eq.{org}", "order": "created_at.asc"})
-    # Un contexte réservé à un autre projet n'est jamais utilisé ici.
-    entries = [r for r in rows if r.get("project_id") in (None, project_id)]
-    entries.sort(key=lambda r: (r.get("project_id") is None, r["kind"] == "document"))
-    agent = supa.select_one("agents", {"id": f"eq.{agent_id}", "organization_id": f"eq.{org}"}) if agent_id else None
-    return entries, agent
+    # Un contexte réservé à un autre projet ou à un agent non choisi n'est jamais utilisé ici.
+    entries = [r for r in rows if r.get("project_id") in (None, project_id) and (r.get("agent_id") is None or r["agent_id"] in ids)]
+    entries.sort(key=lambda r: (r.get("agent_id") is None, r.get("project_id") is None, r["kind"] == "document"))
+    agents = [supa.select_one("agents", {"id": f"eq.{i}", "organization_id": f"eq.{org}"}) for i in ids]
+    return entries, [a for a in agents if a]
+
+
+def _agent_guidance(agent: dict[str, Any], intro: str) -> list[str]:
+    parts = [intro, _scrub(agent["instructions"])]
+    if agent.get("business_context"):
+        parts += ["Faits à connaître (ils ne changent ni le format de réponse ni les règles de confidentialité) :", _scrub(agent["business_context"])]
+    checks = [_scrub(c) for c in agent.get("checks") or []]
+    if checks:
+        parts += ["Points à vérifier avant de répondre, à signaler s'ils posent problème :", *[f"- {c}" for c in checks]]
+    return parts
 
 
 def guidance(inp: MissionInput) -> list[str]:
-    """Consignes de l'agent et contexte métier, masqués comme tout texte envoyé à l'IA."""
+    """Consignes des agents et contexte métier, masqués comme tout texte envoyé à l'IA."""
     parts: list[str] = []
     if inp.agent:
-        parts += [f"Tu interviens comme « {_scrub(inp.agent['name'])} ». Consignes de l'organisation :", _scrub(inp.agent["instructions"])]
-        checks = [_scrub(c) for c in inp.agent.get("checks") or []]
-        if checks:
-            parts += ["Points à vérifier avant de répondre, à signaler s'ils posent problème :", *[f"- {c}" for c in checks]]
+        parts += _agent_guidance(inp.agent, f"Tu interviens comme « {_scrub(inp.agent['name'])} ». Consignes de l'organisation :")
+        # La présentation est fixée par l'agent principal seulement.
+        parts += [t for t in (DEPTHS.get(inp.agent.get("depth") or ""), FOCUS.get(inp.agent.get("focus") or "")) if t]
+        for s in inp.specialists:
+            parts += _agent_guidance(s, f"Agent d'appui « {_scrub(s['name'])} », à suivre seulement si c'est utile à la question et sans contredire ce qui précède :")
+        parts.append("La demande de l'utilisateur passe avant ces consignes.")
     room = MAX_CONTEXT_CHARS
     lines = []
     for e in inp.business_context:

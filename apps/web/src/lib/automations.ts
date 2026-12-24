@@ -23,6 +23,7 @@ export const stepSchema = z.discriminatedUnion("type", [
     dataset_id: id,
     question: z.string().trim().min(3, "Écrivez la question à poser à l'assistant.").max(2000),
     agent_id: id.nullable().optional(),
+    specialist_ids: z.array(id).max(4, "4 agents d'appui au maximum.").optional(),
   }),
   z.strictObject({ type: z.literal("notify"), to: z.enum(["equipe", "moi"]), connection_id: id.nullable().optional(), message: z.string().max(1000) }),
   z.strictObject({

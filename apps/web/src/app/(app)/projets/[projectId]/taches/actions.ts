@@ -19,7 +19,7 @@ export async function saveAutomationAction(projectId: string, input: unknown): P
       if ("dataset_id" in s) wanted.datasets.add(s.dataset_id)
       if ("recipe_id" in s) wanted.recipes.add(s.recipe_id)
       if ("report_id" in s) wanted.reports.add(s.report_id)
-      if ("agent_id" in s && s.agent_id) wanted.agents.add(s.agent_id)
+      if (s.type === "question") for (const a of [s.agent_id, ...(s.specialist_ids ?? [])]) if (a) wanted.agents.add(a)
       if ("connection_id" in s && s.connection_id) wanted.connections.add(s.connection_id)
     }
     const found = await Promise.all([

@@ -145,7 +145,7 @@ export async function createOrganizationAction(input: unknown): Promise<ActionRe
 
 export async function switchOrganizationAction(organizationId: string): Promise<ActionResult> {
   const ctx = await getAppContext()
-  if (!ctx) redirect("/connexion")
+  if (!ctx) redirect("/connexion?erreur=session")
   if (!ctx.orgs.some((o) => o.id === organizationId)) {
     return fail("Vous n'êtes pas membre de cette organisation.")
   }
