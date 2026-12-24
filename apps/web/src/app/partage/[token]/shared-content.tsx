@@ -32,7 +32,7 @@ export async function SharedDashboard({ link, organizationName, searchParams }: 
   const admin = createAdminClient()
   const { data: dashboard } = await admin
     .from("dashboards")
-    .select("id, name, filters")
+    .select("id, name, filters, project_id")
     .eq("id", link.target_id)
     .eq("organization_id", link.organization_id)
     .maybeSingle()
@@ -45,7 +45,7 @@ export async function SharedDashboard({ link, organizationName, searchParams }: 
   const widgets = sortWidgets((rows ?? []).map(toWidgetRecord))
   const stored = parseSettings(dashboard.filters)
   const settings = { ...stored, dataset_id: stored.dataset_id ?? widgets[0]?.config.dataset_id ?? null }
-  const sources = await loadSources(link.organization_id, [...widgets.map((w) => w.config.dataset_id), ...(settings.dataset_id ? [settings.dataset_id] : [])])
+  const sources = await loadSources(link.organization_id, [...widgets.map((w) => w.config.dataset_id), ...(settings.dataset_id ? [settings.dataset_id] : [])], dashboard.project_id)
   const filters = filtersFromSearch(searchParams)
   const [results, filterOptions] = await Promise.all([computeWidgets(widgets, sources, settings, filters), loadFilterOptions(settings, sources)])
 
@@ -74,7 +74,7 @@ export async function SharedStory({ link, organizationName }: { link: ShareLink;
   const story = toStory(data)
   // Seuls les jeux de données du projet du récit sont lus.
   const sources = await projectDatasets(link.organization_id, data.project_id)
-  const results = await computeStory(link.organization_id, story, new Set(sources.map((s) => s.datasetId)))
+  const results = await computeStory(link.organization_id, story, new Set(sources.map((s) => s.datasetId)), data.project_id)
   return (
     <section aria-labelledby="titre-partage" className="space-y-4">
       <div>

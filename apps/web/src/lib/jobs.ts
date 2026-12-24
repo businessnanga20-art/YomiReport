@@ -6,7 +6,7 @@ import { wakeEngine } from "@/lib/engine"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Json } from "@/lib/supabase/database.types"
 
-export type JobType = "import" | "audit" | "transform" | "report" | "kobo_sync" | "sheet_sync" | "alert_check" | "mission"
+export type JobType = "import" | "audit" | "transform" | "report" | "kobo_sync" | "sheet_sync" | "source_sync" | "automation_run" | "alert_check" | "mission"
 
 /** Ajoute un traitement à la file (écriture technique ; droits vérifiés par l'appelant). */
 export async function enqueueJob(

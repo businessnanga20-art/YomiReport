@@ -23,6 +23,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { CommentsButton } from "@/components/comments/comments-button"
 import { JobProgress } from "@/components/jobs/job-progress"
 import { useJobs } from "@/components/jobs/use-jobs"
 import { Badge } from "@/components/ui/badge"
@@ -56,6 +57,7 @@ export type ReportCardHandlers = {
 
 /** Carte d'un rapport : état, dernière génération, actions, progression en temps réel. */
 export function ReportCard({
+  projectId,
   report,
   editable,
   datasetName,
@@ -63,6 +65,7 @@ export function ReportCard({
   trackJobId,
   handlers,
 }: {
+  projectId: string
   report: ReportSummary
   editable: boolean
   datasetName: string | null
@@ -169,6 +172,7 @@ export function ReportCard({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <CommentsButton projectId={projectId} target={{ type: "report", id: report.id }} label={`Commentaires de ${report.name}`} compact />
           {report.lastFilePath && (
             <a href={downloadHref(report.id)} className={cn(buttonVariants({ variant: "outline" }), "h-9")}>
               <DownloadIcon data-icon="inline-start" />

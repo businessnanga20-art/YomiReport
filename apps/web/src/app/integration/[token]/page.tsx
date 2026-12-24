@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import { connection } from "next/server"
 
+import { PaletteProvider } from "@/components/analysis/palette"
 import { DashboardSkeleton } from "@/components/dashboards/dashboard-skeleton"
 import { ForceTheme } from "@/components/theme/force-theme"
 import { InvalidShareLink, SharedDashboard, SharedStory } from "@/app/partage/[token]/shared-content"
@@ -26,7 +27,7 @@ async function Embed({ params, searchParams }: PageProps<"/integration/[token]">
   const share = await resolveShare(token)
   if (share.state !== "ok" || !share.link.embed) return <InvalidShareLink />
   return (
-    <>
+    <PaletteProvider colors={share.brandPalette}>
       <ForceTheme dark={share.link.embed_theme === "sombre"} />
       {share.link.target_type === "story" ? (
         <SharedStory link={share.link} organizationName={share.organizationName} />
@@ -41,6 +42,6 @@ async function Embed({ params, searchParams }: PageProps<"/integration/[token]">
           YomiReport
         </a>
       </p>
-    </>
+    </PaletteProvider>
   )
 }

@@ -46,8 +46,8 @@ export function toStory(row: { id: string; title: string; intro: string | null; 
 }
 
 /** Calcule le graphique de chaque chapitre sur la version courante des données du projet du récit. */
-export async function computeStory(organizationId: string, story: Story, allowed: Set<string>): Promise<Record<string, WidgetOutcome>> {
+export async function computeStory(organizationId: string, story: Story, allowed: Set<string>, projectId: string): Promise<Record<string, WidgetOutcome>> {
   const widgets = story.chapters.flatMap((c) => (c.widget ? [{ id: c.id, ...c.widget, position: { x: 0, y: 0, w: 12, h: 2 } }] : []))
   const ids = widgets.map((w) => w.config.dataset_id).filter((id) => allowed.has(id))
-  return computeWidgets(widgets, await loadSources(organizationId, ids), {}, { period: null, values: {} })
+  return computeWidgets(widgets, await loadSources(organizationId, ids, projectId), {}, { period: null, values: {} })
 }

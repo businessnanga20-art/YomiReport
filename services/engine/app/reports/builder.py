@@ -292,6 +292,14 @@ class ReportDocument:
     commentary: Commentary
     sensitive_columns: set[str]
     warnings: list[str] = field(default_factory=list)
+    colors: list[str] = field(default_factory=list)
+    footer: str | None = None
+
+    @property
+    def footer_css(self) -> str:
+        """Pied de page comme chaîne CSS : tout caractère spécial devient un code, rien ne s'échappe."""
+        text = self.footer or "Généré avec YomiReport"
+        return '"' + "".join(c if c.isascii() and (c.isalnum() or c == " ") else f"\\{ord(c):06x}" for c in text) + '"'
 
     @property
     def generated_label(self) -> str:
@@ -405,7 +413,7 @@ def _section_from_result(
     title: str,
     result: dict[str, Any],
     chart: str | None,
-    brand: str,
+    brand: str | list[str],
     note: str | None,
     sensitive: set[str],
     source: str | None = None,
@@ -591,6 +599,8 @@ def build_document(inputs: ReportInputs, progress: Callable[[int, str], None] | 
 
     org = inputs.organization or {}
     brand = brand_color(org.get("brand_color"))
+    colors = [c for c in org.get("brand_palette") or [] if brand_color(c) == str(c).upper()]
+    chart_brand = colors or brand
     currency = org.get("default_currency")
     today = inputs.today or dt.date.today()
     now = inputs.now or dt.datetime.now(dt.UTC)
@@ -628,7 +638,7 @@ def build_document(inputs: ReportInputs, progress: Callable[[int, str], None] | 
             results = compute_indicators(defs, inputs.path, compare_previous=inputs.compare_previous, today=today) if defs else []
             for r in results:
                 if r.get("kind") == "table" and r.get("ok"):
-                    sections.append(_section_from_result(r["id"], r.get("name") or "Indicateur", r["result"], None, brand, None, sensitive))
+                    sections.append(_section_from_result(r["id"], r.get("name") or "Indicateur", r["result"], None, chart_brand, None, sensitive))
                 else:
                     kpis.append(_kpi(r, currency))
             kpis.extend(errors)
@@ -655,7 +665,7 @@ def build_document(inputs: ReportInputs, progress: Callable[[int, str], None] | 
                 sections.append(Section(id=ident, title=title, error=str(exc), note=item.get("note")))
                 continue
             source = inputs.dataset_names.get(str(ds_id)) if ds_id else None
-            sections.append(_section_from_result(ident, title, result, item.get("chart"), brand, item.get("note"), sensitive, source))
+            sections.append(_section_from_result(ident, title, result, item.get("chart"), chart_brand, item.get("note"), sensitive, source))
 
         if not kpis and not sections:
             raise ReportError(
@@ -707,6 +717,8 @@ def build_document(inputs: ReportInputs, progress: Callable[[int, str], None] | 
         commentary=Commentary(),
         sensitive_columns=sensitive,
         warnings=warnings,
+        colors=colors,
+        footer=(org.get("brand_footer") or "").strip() or None,
     )
     from app.reports.commentary import auto_commentary, commentary_from_config
 

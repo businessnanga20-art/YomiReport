@@ -107,7 +107,7 @@ class _Deck:
         t.left, t.top, t.width, t.height = Inches(M), Inches(0.45), Inches(W - 2 * M), Inches(0.95)
         self._title(t, title, 28, INK)
         d = self.doc
-        foot = " · ".join(x for x in (d.organization, d.period_label) if x)
+        foot = " · ".join(x for x in (d.organization, d.period_label, d.footer) if x)
         self.text(slide, M, 7.0, 10, 0.3, _cut(foot, 120), size=11, color=MUTED)
         self.text(slide, W - M - 1.5, 7.0, 1.5, 0.3, str(self.number + 1), size=11, color=MUTED, align=PP_ALIGN.RIGHT)
         self.notes(slide, notes)
@@ -268,7 +268,8 @@ class _Deck:
         if chart.has_legend:
             chart.legend.position = XL_LEGEND_POSITION.RIGHT if circular else XL_LEGEND_POSITION.TOP
             chart.legend.include_in_layout = False
-        colors = [self.brand, *(c for c in PALETTE if c != self.brand)]
+        own = [c.lstrip("#").upper() for c in self.doc.colors] or [self.brand]
+        colors = [*own, *(c for c in PALETTE if c not in own)]
         plot = chart.plots[0]
         if circular:
             for i in range(len(categories)):

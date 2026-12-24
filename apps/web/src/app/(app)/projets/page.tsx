@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
-import { ArchiveIcon, DatabaseIcon, FolderPlusIcon, PlusIcon } from "lucide-react"
+import { ArchiveIcon, DatabaseIcon, FolderPlusIcon, LockIcon, PlusIcon } from "lucide-react"
 
 import { PageHeader } from "@/components/app-shell/app-shell"
 import { PageSkeleton } from "@/components/app-shell/app-shell-skeleton"
@@ -28,7 +28,7 @@ async function ProjectsContent({ searchParams }: { searchParams: PageProps<"/pro
   const supabase = await createClient()
   const { data: projects } = await supabase
     .from("projects")
-    .select("id, name, description, domain, archived, updated_at, datasets ( id, row_count, quality_score )")
+    .select("id, name, description, domain, archived, visibility, updated_at, datasets ( id, row_count, quality_score )")
     .eq("organization_id", org.id)
     .eq("archived", showArchived)
     .order("updated_at", { ascending: false })
@@ -112,7 +112,15 @@ async function ProjectsContent({ searchParams }: { searchParams: PageProps<"/pro
             return (
               <li key={p.id} className="group relative flex flex-col rounded-xl border bg-card p-5 shadow-soft transition-shadow hover:shadow-md">
                 <div className="flex items-start justify-between gap-3">
-                  <Badge variant="data">{domainLabel(p.domain)}</Badge>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge variant="data">{domainLabel(p.domain)}</Badge>
+                    {p.visibility === "prive" && (
+                      <Badge variant="outline">
+                        <LockIcon />
+                        Privé
+                      </Badge>
+                    )}
+                  </div>
                   {editable && (
                     <div className="relative z-10 -mt-1 -mr-2">
                       <ProjectMenu

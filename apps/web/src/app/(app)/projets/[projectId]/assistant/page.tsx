@@ -41,7 +41,7 @@ export default async function AssistantPage({
   }
 
   const supabase = await createClient()
-  const [{ data: datasetRows }, missions, quota, { data: dashboards }, { data: reports }] = await Promise.all([
+  const [{ data: datasetRows }, missions, quota, { data: dashboards }, { data: reports }, { data: agents }] = await Promise.all([
     supabase
       .from("datasets")
       .select("id, name, current_version_id, row_count")
@@ -52,6 +52,7 @@ export default async function AssistantPage({
     getAiQuota(org.id),
     supabase.from("dashboards").select("id, name").eq("project_id", projectId).eq("organization_id", org.id).order("created_at"),
     supabase.from("reports").select("id, name").eq("project_id", projectId).eq("organization_id", org.id).eq("template", false).order("created_at"),
+    supabase.from("agents").select("id, name, starters").eq("organization_id", org.id).order("name"),
   ])
 
   const datasets: DatasetOption[] = (datasetRows ?? [])
@@ -96,6 +97,7 @@ export default async function AssistantPage({
         initialQuestion=""
         dashboards={dashboards ?? []}
         reports={reports ?? []}
+        agents={agents ?? []}
       />
     </div>
   )

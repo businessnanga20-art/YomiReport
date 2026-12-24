@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
-import { ArchiveIcon, ChevronLeftIcon } from "lucide-react"
+import { ArchiveIcon, ChevronLeftIcon, LockIcon } from "lucide-react"
 
 import { PageSkeleton } from "@/components/app-shell/app-shell-skeleton"
+import { CommentsButton } from "@/components/comments/comments-button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getProject } from "@/lib/projects"
@@ -11,6 +12,7 @@ import { canEdit } from "@/lib/roles"
 import { createClient } from "@/lib/supabase/server"
 import { domainLabel } from "@/lib/validation"
 import { ProjectMenu } from "../project-menu"
+import { Presence } from "./presence"
 import { ProjectTabs } from "./project-tabs"
 
 export async function generateMetadata({ params }: LayoutProps<"/projets/[projectId]">): Promise<Metadata> {
@@ -40,6 +42,12 @@ async function ProjectHeader({ params }: { params: LayoutProps<"/projets/[projec
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-2xl font-semibold tracking-tight">{project.name}</h1>
             <Badge variant="data">{domainLabel(project.domain)}</Badge>
+            {project.visibility === "prive" && (
+              <Badge variant="outline">
+                <LockIcon />
+                Privé
+              </Badge>
+            )}
             {project.archived && (
               <Badge variant="outline">
                 <ArchiveIcon />
@@ -49,6 +57,9 @@ async function ProjectHeader({ params }: { params: LayoutProps<"/projets/[projec
           </div>
           {project.description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{project.description}</p>}
         </div>
+        <div className="flex shrink-0 items-center gap-2">
+        <Presence projectId={project.id} />
+        <CommentsButton projectId={project.id} target={{ type: "project", id: project.id }} label="Discussion" />
         {canEdit(role) && (
           <ProjectMenu
             project={{ id: project.id, name: project.name, description: project.description ?? "", domain: project.domain }}
@@ -56,6 +67,7 @@ async function ProjectHeader({ params }: { params: LayoutProps<"/projets/[projec
             role={role}
           />
         )}
+        </div>
       </div>
       <ProjectTabs projectId={project.id} role={role} unreadAlerts={unreadAlerts ?? 0} />
     </div>

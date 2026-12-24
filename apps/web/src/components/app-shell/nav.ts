@@ -1,5 +1,7 @@
 import {
+  BotIcon,
   CreditCardIcon,
+  DatabaseIcon,
   FileTextIcon,
   FolderKanbanIcon,
   type LucideIcon,
@@ -18,7 +20,9 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; roles?: R
 export const appNav: NavItem[] = [
   { href: "/projets", label: "Projets", icon: FolderKanbanIcon },
   { href: "/assistant", label: "Assistant", icon: MessageSquareTextIcon, roles: ["org_admin", "analyst"] },
+  { href: "/agents", label: "Agents", icon: BotIcon, roles: ["org_admin", "analyst"] },
   { href: "/rapports", label: "Rapports", icon: FileTextIcon },
+  { href: "/sources", label: "Sources", icon: DatabaseIcon, roles: ["org_admin", "analyst"] },
   { href: "/outils", label: "Outils", icon: WrenchIcon, roles: ["org_admin", "analyst"] },
 ]
 

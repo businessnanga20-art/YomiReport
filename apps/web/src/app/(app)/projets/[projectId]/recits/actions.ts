@@ -70,7 +70,7 @@ async function fromDashboard(ctx: Ctx, dashboardId: string): Promise<Chapter[]> 
 
 async function fromDiscoveries(ctx: Ctx, datasetId: string): Promise<Chapter[]> {
   if (!(await projectDatasetIds(ctx)).has(datasetId)) throw new Error("Ce jeu de données n'est pas disponible dans ce projet.")
-  const source = (await loadSources(ctx.org.id, [datasetId])).get(datasetId)
+  const source = (await loadSources(ctx.org.id, [datasetId], ctx.project.id)).get(datasetId)
   if (!source) throw new Error("Ce jeu de données n'est pas encore prêt.")
   const { data: columns } = await ctx.supabase
     .from("columns")
@@ -150,7 +150,7 @@ export async function previewChapterAction(
   try {
     const ctx = await editorContext(projectId)
     if (!(await projectDatasetIds(ctx)).has(dataset_id)) return fail("Ce jeu de données n'est pas disponible dans ce projet.")
-    const source = (await loadSources(ctx.org.id, [dataset_id])).get(dataset_id)
+    const source = (await loadSources(ctx.org.id, [dataset_id], ctx.project.id)).get(dataset_id)
     if (!source) return fail("Ce jeu de données n'est pas encore prêt.")
     const problem = specError(spec, source.columns)
     if (problem) return fail(problem)

@@ -53,7 +53,7 @@ export async function proposeIndicatorsAction(projectId: string, datasetId: stri
   try {
     const ctx = await readerContext(projectId)
     if (ctx.role === "viewer") return fail("Action réservée aux analystes et administrateurs.")
-    const source = (await loadSources(ctx.org.id, [datasetId])).get(datasetId)
+    const source = (await loadSources(ctx.org.id, [datasetId], projectId)).get(datasetId)
     if (!source) return fail("Ce jeu de données n'est pas disponible (supprimé ou pas encore importé).")
     const [proposals, { data: existing }] = await Promise.all([
       proposeFor(source, source.domain ?? ctx.project.domain),
@@ -157,7 +157,7 @@ export async function saveIndicatorAction(projectId: string, input: IndicatorInp
       existing = toIndicatorRecord(data)
     }
     const datasetId = v.spec ? v.dataset_id : existing?.definition.dataset_id ?? v.dataset_id
-    const source = (await loadSources(ctx.org.id, [datasetId])).get(datasetId)
+    const source = (await loadSources(ctx.org.id, [datasetId], projectId)).get(datasetId)
     if (!source) return fail("Ce jeu de données n'est pas disponible (supprimé ou pas encore importé).")
     // Le jeu de données doit appartenir au projet.
     const { data: ds } = await ctx.supabase.from("datasets").select("id").eq("id", datasetId).eq("project_id", projectId).maybeSingle()
@@ -340,7 +340,7 @@ export async function compareAction(input: CompareInput): Promise<ActionResult<C
     const scoped = items.filter((i) => i.dataset_id === v.datasetId)
     if (!scoped.length) return fail("Aucun des éléments choisis ne porte sur ce jeu de données.")
 
-    const source = (await loadSources(org.id, [v.datasetId])).get(v.datasetId)
+    const source = (await loadSources(org.id, [v.datasetId], v.projectId)).get(v.datasetId)
     if (!source) return fail("Ce jeu de données n'est pas disponible (supprimé ou pas encore importé).")
 
     let mode: "previous_period" | "same_period_last_year" | "periods" | "versions"
@@ -443,7 +443,7 @@ export async function describeIndicatorAction(projectId: string, datasetId: stri
     const ctx = await editorContext(projectId)
     const { data: ds } = await ctx.supabase.from("datasets").select("id").eq("id", datasetId).eq("project_id", projectId).maybeSingle()
     if (!ds) return fail("Ce jeu de données n'appartient pas au projet.")
-    const source = (await loadSources(ctx.org.id, [datasetId])).get(datasetId)
+    const source = (await loadSources(ctx.org.id, [datasetId], projectId)).get(datasetId)
     if (!source) return fail("Ce jeu de données n'est pas disponible (supprimé ou pas encore importé).")
     const limit = await checkLimit(ctx.org.id, "ai_questions")
     if (!limit.ok) return fail(limit.message)

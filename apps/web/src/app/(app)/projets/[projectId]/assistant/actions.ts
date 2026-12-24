@@ -52,6 +52,7 @@ const askSchema = z.object({
   datasetId: uuid,
   question: z.string().trim().min(2, "Posez une question ou décrivez une mission.").max(2000, "Question trop longue (2 000 caractères maximum)."),
   previousMissionId: uuid.nullable().optional(),
+  agentId: uuid.nullable().optional(),
 })
 
 /**
@@ -114,6 +115,12 @@ export async function askAssistantAction(
       .maybeSingle()
     if (!version?.storage_path) return fail("La version courante du jeu de données est introuvable.")
 
+    const agentId = parsed.data.agentId ?? null
+    if (agentId) {
+      const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).eq("organization_id", org.id).maybeSingle()
+      if (!agent) return fail("Cet agent n'existe plus : choisissez-en un autre.")
+    }
+
     const limit = await checkLimit(org.id, "ai_questions")
     if (!limit.ok) return fail(limit.message)
 
@@ -123,6 +130,7 @@ export async function askAssistantAction(
         organization_id: org.id,
         project_id: projectId,
         user_id: user.id,
+        agent_id: agentId,
         question: parsed.data.question,
         status: "en_attente",
         result_summary: {
@@ -145,6 +153,8 @@ export async function askAssistantAction(
           organization_id: org.id,
           user_id: user.id,
           mission_id: created.id,
+          project_id: projectId,
+          agent_id: agentId,
           dataset_id: dataset.id,
           version_id: version.id,
           storage_path: version.storage_path,

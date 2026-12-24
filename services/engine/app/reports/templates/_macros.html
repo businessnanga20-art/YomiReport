@@ -7,6 +7,8 @@
 <style>
 :root { --brand: {{ doc.brand }}; --brand-light: {{ doc.brand_light }}; --brand-soft: {{ doc.brand_soft }}; }
 {{ css }}
+@page { @bottom-left { content: {{ doc.footer_css | safe }}; } }
+@page cover { @bottom-left { content: none; } }
 </style>
 </head>
 {% endmacro %}

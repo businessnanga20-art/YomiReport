@@ -104,7 +104,7 @@ def load_report(
         raise ReportError("Rapport introuvable.")
     config: dict[str, Any] = report.get("config") or {}
     organization = supa.select_one(
-        "organizations", {"select": "id,name,logo_url,brand_color,default_currency", "id": f"eq.{org}"}
+        "organizations", {"select": "id,name,logo_url,brand_color,brand_palette,brand_footer,default_currency", "id": f"eq.{org}"}
     ) or {"id": org, "name": "Organisation"}
     project_id = report["project_id"]
 

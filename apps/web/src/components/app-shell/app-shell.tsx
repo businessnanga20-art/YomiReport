@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { CommandPalette } from "./command-palette"
 import { canEdit } from "@/lib/roles"
 import { adminNav, allNav, appNav, appNavSecondary, filterNav, type NavItem } from "./nav"
+import { NotificationBell } from "./notification-bell"
 import { OrgSwitcher } from "./org-switcher"
 import { ShellProvider, type ShellSession, useShell } from "./shell-context"
 import { UserMenu } from "./user-menu"
@@ -221,6 +222,7 @@ function ShellFrame({ banner, children }: { banner?: React.ReactNode; children: 
             >
               <SearchIcon className="size-[17px]" />
             </Button>
+            <NotificationBell />
             <ThemeToggle />
             {canEdit(role) && (
               <Link href="/projets?nouveau=1" className={cn(buttonVariants(), "h-8 px-3")}>

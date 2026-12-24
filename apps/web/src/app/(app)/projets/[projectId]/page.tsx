@@ -15,8 +15,13 @@ import { ImportWizard } from "./import-wizard"
 import { KoboImportDialog } from "./kobo/kobo-import-dialog"
 import { KoboUpdateButton } from "./kobo/kobo-update-button"
 import { QualityPill } from "./quality-pill"
+import type { ConnectionOption } from "@/lib/connections"
+import { SourceImportDialog } from "./sources/source-import-dialog"
 import { SheetImportDialog } from "./sheets/sheet-import-dialog"
 import { SheetRefreshButton } from "./sheets/sheet-refresh-button"
+
+/** Sources relues automatiquement ou à la demande. */
+const LIVE = ["google_sheets", "connection", "public"]
 
 export default async function ProjectDataPage({ params }: PageProps<"/projets/[projectId]">) {
   const { projectId } = await params
@@ -24,7 +29,7 @@ export default async function ProjectDataPage({ params }: PageProps<"/projets/[p
   if (role === "viewer") redirect(`/projets/${projectId}/tableaux-de-bord`)
 
   const supabase = await createClient()
-  const [{ data: datasets }, plan] = await Promise.all([
+  const [{ data: datasets }, plan, { data: connections }] = await Promise.all([
     supabase
       .from("datasets")
       .select("id, name, source, source_file_name, sheet_name, domain, row_count, column_count, quality_score, status, updated_at, sheet_auto, sheet_synced_at, sheet_error")
@@ -32,6 +37,7 @@ export default async function ProjectDataPage({ params }: PageProps<"/projets/[p
       .eq("organization_id", org.id)
       .order("created_at", { ascending: true }),
     getPlanState(org.id),
+    supabase.from("connections").select("id, name, kind").eq("organization_id", org.id).neq("kind", "slack").order("name"),
   ])
   const list = datasets ?? []
   const importing = list.some((d) => d.status === "import_en_cours")
@@ -50,6 +56,7 @@ export default async function ProjectDataPage({ params }: PageProps<"/projets/[p
         <h2 className="text-lg font-semibold tracking-tight">Jeux de données</h2>
         <div className="flex flex-wrap items-center gap-2">
           <KoboImportDialog projectId={projectId} disabled={project.archived || plan.readOnly} />
+          <SourceImportDialog projectId={projectId} connections={(connections ?? []) as ConnectionOption[]} disabled={project.archived || plan.readOnly} />
           <SheetImportDialog projectId={projectId} disabled={project.archived || plan.readOnly} />
           <ImportWizard projectId={projectId} maxMb={maxMb} trigger={importButton} />
         </div>
@@ -80,13 +87,13 @@ export default async function ProjectDataPage({ params }: PageProps<"/projets/[p
                       )}
                     </h3>
                     <p className="truncate text-xs text-muted-foreground">
-                      {d.source === "kobo" ? "KoboToolbox" : d.source === "google_sheets" ? `Google Sheets · ${d.sheet_auto ? "actualisé chaque jour" : "actualisation manuelle"}` : d.source_file_name}
+                      {d.source === "kobo" ? "KoboToolbox" : LIVE.includes(d.source) ? `${d.source === "google_sheets" ? "Google Sheets" : d.source_file_name} · ${d.sheet_auto ? "actualisé chaque jour" : "actualisation manuelle"}` : d.source_file_name}
                       {d.sheet_name ? ` · feuille « ${d.sheet_name} »` : ""}
                     </p>
                   </div>
                   {d.status === "pret" && <QualityPill score={d.quality_score} />}
                 </div>
-                {d.source === "google_sheets" && d.sheet_error && (
+                {LIVE.includes(d.source) && d.sheet_error && (
                   <p className="mt-3 text-sm text-severity-blocking">La dernière actualisation a échoué. {d.sheet_error}</p>
                 )}
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
@@ -105,8 +112,8 @@ export default async function ProjectDataPage({ params }: PageProps<"/projets/[p
                   {d.row_count !== null && <span className="tabular-nums">{formatNumber(d.row_count)} lignes</span>}
                   {d.column_count !== null && <span className="tabular-nums">{d.column_count} colonnes</span>}
                   {d.domain && <span>{domainLabel(d.domain)}</span>}
-                  <span className="ml-auto">{d.sheet_synced_at ? `Feuille lue ${formatRelative(d.sheet_synced_at)}` : `Modifié ${formatRelative(d.updated_at)}`}</span>
-                  {d.source === "google_sheets" && d.status !== "import_en_cours" && (
+                  <span className="ml-auto">{d.sheet_synced_at ? `Source lue ${formatRelative(d.sheet_synced_at)}` : `Modifié ${formatRelative(d.updated_at)}`}</span>
+                  {LIVE.includes(d.source) && d.status !== "import_en_cours" && (
                     <SheetRefreshButton projectId={projectId} datasetId={d.id} auto={d.sheet_auto} disabled={project.archived || plan.readOnly} />
                   )}
                   {d.source === "kobo" && d.status !== "import_en_cours" && (

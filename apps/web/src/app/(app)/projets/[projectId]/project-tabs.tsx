@@ -16,6 +16,7 @@ const TABS: { slug: string; label: string; roles?: Role[] }[] = [
   { slug: "recits", label: "Récits" },
   { slug: "alertes", label: "Alertes" },
   { slug: "rapports", label: "Rapports" },
+  { slug: "taches", label: "Tâches", roles: ["org_admin", "analyst"] },
   { slug: "assistant", label: "Assistant", roles: ["org_admin", "analyst"] },
   { slug: "historique", label: "Historique", roles: ["org_admin", "analyst"] },
 ]

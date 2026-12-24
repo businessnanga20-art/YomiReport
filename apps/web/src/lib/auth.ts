@@ -19,6 +19,8 @@ export type OrgSummary = {
   slug: string
   logoUrl: string | null
   brandColor: string | null
+  brandPalette: string[]
+  brandFooter: string | null
   country: string
   defaultCurrency: string
   dataRetentionDays: number
@@ -84,7 +86,7 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
   const { data: memberships } = await supabase
     .from("memberships")
     .select(
-      "role, organizations ( id, name, slug, logo_url, brand_color, country, default_currency, data_retention_days, status )"
+      "role, organizations ( id, name, slug, logo_url, brand_color, brand_palette, brand_footer, country, default_currency, data_retention_days, status )"
     )
     .eq("user_id", user.id)
 
@@ -113,6 +115,8 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
         slug: o.slug as string,
         logoUrl: (o.logo_url as string | null) ?? null,
         brandColor: (o.brand_color as string | null) ?? null,
+        brandPalette: (o.brand_palette as string[] | null) ?? [],
+        brandFooter: (o.brand_footer as string | null) ?? null,
         country: o.country as string,
         defaultCurrency: o.default_currency as string,
         dataRetentionDays: o.data_retention_days as number,

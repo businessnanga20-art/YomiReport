@@ -68,7 +68,7 @@ def ping() -> dict:
 import importlib  # noqa: E402
 
 # Chaque module de app/routes expose un ``router`` ; les modules absents sont ignorés.
-_MODULES = "data transform indicators assistant reports kobo insights tools"
+_MODULES = "data transform indicators assistant reports kobo insights sources tools"
 for _module in _MODULES.split():
     try:
         internal.include_router(importlib.import_module(f"app.routes.{_module}").router)

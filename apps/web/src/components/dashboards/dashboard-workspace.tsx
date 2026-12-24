@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { CheckIcon, GitCompareArrowsIcon, LayoutDashboardIcon, Loader2Icon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, GitCompareArrowsIcon, HistoryIcon, LayoutDashboardIcon, Loader2Icon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -26,6 +26,7 @@ import { GlobalFilters } from "./global-filters"
 import { type SettingsValue, SettingsDialog } from "./settings-dialog"
 import { ShareDialog, type ShareLinkView } from "@/components/share/share-dialog"
 import { EMPTY_FILTERS, type FilterOptions, type FilterState, type WidgetOutcome, type WidgetRecord, packPositions } from "./types"
+import { VersionsDialog } from "./versions-dialog"
 import type { WidgetPatch } from "./widget-card"
 
 export function DashboardWorkspace({
@@ -61,6 +62,7 @@ export function DashboardWorkspace({
   const [name, setName] = useState(dashboard.name)
   const [removing, setRemoving] = useState<WidgetRecord | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState(false)
   const [computing, startCompute] = useTransition()
   const [saving, startSave] = useTransition()
 
@@ -217,6 +219,10 @@ export function DashboardWorkspace({
                     <MoreHorizontalIcon />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem onClick={() => setVersionsOpen(true)}>
+                      <HistoryIcon />
+                      Versions…
+                    </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
                       <Trash2Icon />
                       Supprimer le tableau de bord…
@@ -272,6 +278,8 @@ export function DashboardWorkspace({
           onReorder={editing ? reorder : undefined}
         />
       )}
+
+      {editable && <VersionsDialog dashboardId={dashboard.id} open={versionsOpen} onOpenChange={setVersionsOpen} />}
 
       <Dialog open={Boolean(removing)} onOpenChange={(o) => !o && setRemoving(null)}>
         <DialogContent className="sm:max-w-md">

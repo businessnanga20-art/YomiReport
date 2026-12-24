@@ -165,7 +165,7 @@ def _refresh(run: _Run, s: Refresh) -> str:
 
 
 def _recipe(run: _Run, s: Recipe) -> str:
-    from app.jobs.transform_job import run_transform_job
+    from app.jobs.transform_job import run_transform_job, with_org_salt
     from app.transforms import apply_recipe
 
     d = run.dataset(s.dataset_id)
@@ -174,7 +174,8 @@ def _recipe(run: _Run, s: Recipe) -> str:
     version = run.version(d)
     # Une recette déjà appliquée ne crée pas une version identique à chaque passage.
     df = load_version(run.ctx.supa, version["storage_path"])
-    if steps and apply_recipe(df, steps).df.equals(df):
+    trial = apply_recipe(df, [with_org_salt(x, run.ctx.organization_id) for x in steps])
+    if not trial.failed and trial.df.equals(df):
         return f"Recette « {recipe['name']} » : rien à corriger dans « {d['name']} »."
     res = run.call(
         run_transform_job,

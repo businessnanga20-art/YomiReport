@@ -81,7 +81,7 @@ export async function createDashboardAction(projectId: string, input: CreateDash
     if (v.mode === "auto") {
       if (!v.dataset_id) return fail("Choisissez le jeu de données à analyser.")
       if (!v.indicator_ids.length && !v.proposal_keys.length) return fail("Cochez au moins un indicateur à afficher.")
-      const sources = await loadSources(ctx.org.id, [v.dataset_id])
+      const sources = await loadSources(ctx.org.id, [v.dataset_id], projectId)
       const source = sources.get(v.dataset_id)
       if (!source) return fail("Ce jeu de données n'est pas disponible (supprimé ou pas encore importé).")
       settings = defaultSettings(source)
@@ -167,7 +167,7 @@ export async function updateDashboardSettingsAction(dashboardId: string, input: 
     const { supabase, dashboard, org } = await dashboardContext(dashboardId, { write: true })
     const v = parsed.data
     if (v.dataset_id) {
-      const source = (await loadSources(org.id, [v.dataset_id])).get(v.dataset_id)
+      const source = (await loadSources(org.id, [v.dataset_id], dashboard.project_id)).get(v.dataset_id)
       if (!source) return fail("Ce jeu de données n'est pas disponible.")
       const names = new Set(source.columns.map((c) => c.name))
       if (v.date_column && !names.has(v.date_column)) return fail("La colonne de dates n'existe pas dans ce jeu de données.")
@@ -228,7 +228,7 @@ export async function addWidgetAction(
     } else {
       const { data: ds } = await supabase.from("datasets").select("id").eq("id", v.dataset_id).eq("project_id", dashboard.project_id).maybeSingle()
       if (!ds) return fail("Ce jeu de données n'appartient pas au projet.")
-      const source = (await loadSources(org.id, [v.dataset_id])).get(v.dataset_id)
+      const source = (await loadSources(org.id, [v.dataset_id], dashboard.project_id)).get(v.dataset_id)
       if (!source) return fail("Ce jeu de données n'est pas disponible.")
       const err = specError(v.spec, source.columns)
       if (err) return fail(err)
@@ -252,7 +252,7 @@ export async function addWidgetAction(
       .single()
     if (error) return fail(translateError(error.message))
     const widget = toWidgetRecord(row)
-    const sources = await loadSources(org.id, [widget.config.dataset_id])
+    const sources = await loadSources(org.id, [widget.config.dataset_id], dashboard.project_id)
     const outcomes = await computeWidgets([widget], sources, parseSettings(dashboard.filters), cleanFilterState(filters))
     refresh(dashboard.project_id, dashboard.id)
     return { ok: true, data: { widget, outcome: outcomes[widget.id] }, message: "Élément ajouté." }
@@ -344,7 +344,8 @@ export async function computeDashboardAction(dashboardId: string, filters: Filte
     const widgets = (data ?? []).map(toWidgetRecord)
     const sources = await loadSources(
       org.id,
-      widgets.map((w) => w.config.dataset_id)
+      widgets.map((w) => w.config.dataset_id),
+      dashboard.project_id
     )
     const results = await computeWidgets(widgets, sources, parseSettings(dashboard.filters), cleanFilterState(filters))
     return { ok: true, data: results }

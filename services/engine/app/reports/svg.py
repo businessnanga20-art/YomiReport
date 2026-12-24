@@ -23,8 +23,11 @@ FONT = "Inter, 'Helvetica Neue', Arial, sans-serif"
 Series = tuple[str, list[float | None]]
 
 
-def palette(brand: str | None = None) -> list[str]:
-    """Palette des graphiques, la couleur de l'organisation en premier."""
+def palette(brand: str | list[str] | None = None) -> list[str]:
+    """Palette des graphiques : celle de l'organisation, ou sa couleur en premier."""
+    if isinstance(brand, list):
+        own = [c.upper() for c in brand]
+        return [*own, *(c for c in PALETTE if c not in own)][:8]
     if brand and brand.upper() not in PALETTE:
         return [brand, *PALETTE[1:]]
     if brand:
@@ -94,7 +97,7 @@ def bar_chart(
     kind: str = "number",
     horizontal: bool = False,
     stacked: bool = False,
-    brand: str | None = None,
+    brand: str | list[str] | None = None,
     width: int = 640,
     height: int = 280,
     title: str | None = None,
@@ -203,7 +206,7 @@ def line_chart(
     *,
     kind: str = "number",
     area: bool = False,
-    brand: str | None = None,
+    brand: str | list[str] | None = None,
     width: int = 640,
     height: int = 260,
     title: str | None = None,
@@ -264,7 +267,7 @@ def donut_chart(
     *,
     kind: str = "number",
     donut: bool = True,
-    brand: str | None = None,
+    brand: str | list[str] | None = None,
     width: int = 640,
     height: int = 240,
     title: str | None = None,
@@ -347,7 +350,7 @@ def _measure_kind(col: dict[str, Any]) -> str:
     return "percent" if col.get("type") == "percent" else "number"
 
 
-def chart_for_result(result: dict[str, Any], chart: str | None = None, brand: str | None = None) -> str:
+def chart_for_result(result: dict[str, Any], chart: str | None = None, brand: str | list[str] | None = None) -> str:
     """SVG adapté à un résultat de ``run_plan`` ; chaîne vide si un tableau suffit."""
     chart = chart or result.get("chart") or "table"
     if chart in {"kpi", "table", "pivot", "gauge", "map", "boxplot", "scatter", "heatmap"}:

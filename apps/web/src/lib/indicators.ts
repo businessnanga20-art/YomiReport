@@ -106,9 +106,10 @@ export type DatasetSourceInfo = {
 
 /**
  * Versions courantes des jeux de données d'UNE organisation (client service_role).
- * `organizationId` provient de la session ou d'un lien de partage vérifié.
+ * `organizationId` provient de la session ou d'un lien de partage vérifié ; seuls les jeux du
+ * projet sont lus, pour qu'un contenu ne puisse pas montrer les données d'un projet privé.
  */
-export async function loadSources(organizationId: string, datasetIds: string[]): Promise<Map<string, DatasetSourceInfo>> {
+export async function loadSources(organizationId: string, datasetIds: string[], projectId: string): Promise<Map<string, DatasetSourceInfo>> {
   const ids = [...new Set(datasetIds.filter((id) => UUID_RE.test(id)))]
   const out = new Map<string, DatasetSourceInfo>()
   if (!ids.length || !UUID_RE.test(organizationId)) return out
@@ -117,6 +118,7 @@ export async function loadSources(organizationId: string, datasetIds: string[]):
     .from("datasets")
     .select("id, name, domain, current_version_id, status")
     .eq("organization_id", organizationId)
+    .eq("project_id", projectId)
     .in("id", ids)
   const versionIds = (datasets ?? []).map((d) => d.current_version_id).filter((v): v is string => Boolean(v))
   if (!versionIds.length) return out
@@ -167,7 +169,8 @@ export async function projectDatasets(organizationId: string, projectId: string)
   const list = data ?? []
   const sources = await loadSources(
     organizationId,
-    list.map((d) => d.id)
+    list.map((d) => d.id),
+    projectId
   )
   return list
     .map((d) => sources.get(d.id))
@@ -338,7 +341,7 @@ export async function insertProposals(
   keys: string[]
 ): Promise<string[]> {
   if (!keys.length) return []
-  const source = (await loadSources(ctx.org.id, [datasetId])).get(datasetId)
+  const source = (await loadSources(ctx.org.id, [datasetId], projectId)).get(datasetId)
   if (!source) throw new Error("Ce jeu de données n'est pas disponible (supprimé ou pas encore importé).")
   const proposals = await proposeFor(source, source.domain ?? ctx.project.domain)
   const wanted = proposals.filter((p) => keys.includes(p.key))

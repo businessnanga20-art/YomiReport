@@ -94,9 +94,9 @@ export async function connectSheetAction(projectId: string, input: unknown): Pro
   }
 }
 
-async function queue(orgId: string, datasetId: string, userId: string) {
+async function queue(orgId: string, datasetId: string, userId: string, type: "sheet_sync" | "source_sync" = "sheet_sync") {
   const plan = await getPlanState(orgId)
-  return enqueueJob(orgId, "sheet_sync", { dataset_id: datasetId, max_rows: plan.limits.max_rows_per_file ?? null }, userId)
+  return enqueueJob(orgId, type, { dataset_id: datasetId, max_rows: plan.limits.max_rows_per_file ?? null }, userId)
 }
 
 async function sheetDataset(projectId: string, datasetId: string) {
@@ -109,22 +109,22 @@ async function sheetDataset(projectId: string, datasetId: string) {
     .eq("project_id", projectId)
     .eq("organization_id", ctx.org.id)
     .maybeSingle()
-  if (data?.source !== "google_sheets") throw new Error("Ce jeu de données ne provient pas de Google Sheets.")
-  return ctx
+  if (!data || !["google_sheets", "connection", "public"].includes(data.source)) throw new Error("Ce jeu de données ne provient pas d'une source connectée.")
+  return { ...ctx, type: data.source === "google_sheets" ? ("sheet_sync" as const) : ("source_sync" as const) }
 }
 
 export async function refreshSheetAction(projectId: string, datasetId: string): Promise<ActionResult<{ jobId: string }>> {
   try {
-    const { org, user, supabase } = await sheetDataset(projectId, datasetId)
+    const { org, user, supabase, type } = await sheetDataset(projectId, datasetId)
     const { data: running } = await supabase
       .from("jobs")
       .select("id")
       .eq("organization_id", org.id)
-      .eq("type", "sheet_sync")
+      .eq("type", type)
       .eq("payload->>dataset_id", datasetId)
       .in("status", ["en_attente", "en_cours"])
       .limit(1)
-    return { ok: true, data: { jobId: running?.[0]?.id ?? (await queue(org.id, datasetId, user.id)) } }
+    return { ok: true, data: { jobId: running?.[0]?.id ?? (await queue(org.id, datasetId, user.id, type)) } }
   } catch (e) {
     return fail(errorText(e))
   }

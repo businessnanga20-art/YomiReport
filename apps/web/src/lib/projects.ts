@@ -12,6 +12,7 @@ export type ProjectRow = {
   description: string | null
   domain: string
   archived: boolean
+  visibility: string
   created_at: string
   updated_at: string
 }
@@ -23,7 +24,7 @@ export const getProject = cache(async (projectId: string) => {
   const supabase = await createClient()
   const { data } = await supabase
     .from("projects")
-    .select("id, name, description, domain, archived, created_at, updated_at")
+    .select("id, name, description, domain, archived, visibility, created_at, updated_at")
     .eq("id", projectId)
     .eq("organization_id", ctx.org.id)
     .maybeSingle()

@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { connection } from "next/server"
 import { DownloadIcon, FileTextIcon } from "lucide-react"
 
+import { PaletteProvider } from "@/components/analysis/palette"
 import { DashboardSkeleton } from "@/components/dashboards/dashboard-skeleton"
 import { buttonVariants } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
@@ -37,8 +38,15 @@ async function SharedContentView({ params, searchParams }: { params: PageProps<"
   if (share.state === "invalid" || share.link.embed) return <InvalidShareLink />
   if (share.state === "locked") return <PasswordGate token={token} organizationName={share.organizationName} />
   if (share.link.target_type === "report") return <SharedReport link={share.link} organizationName={share.organizationName} token={token} />
-  if (share.link.target_type === "story") return <SharedStory link={share.link} organizationName={share.organizationName} />
-  return <SharedDashboard link={share.link} organizationName={share.organizationName} searchParams={await searchParams} />
+  return (
+    <PaletteProvider colors={share.brandPalette}>
+      {share.link.target_type === "story" ? (
+        <SharedStory link={share.link} organizationName={share.organizationName} />
+      ) : (
+        <SharedDashboard link={share.link} organizationName={share.organizationName} searchParams={await searchParams} />
+      )}
+    </PaletteProvider>
+  )
 }
 
 async function SharedReport({ link, organizationName, token }: { link: ShareLink; organizationName: string; token: string }) {

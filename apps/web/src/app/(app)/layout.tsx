@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { Suspense } from "react"
 
+import { PaletteProvider } from "@/components/analysis/palette"
 import { AppShell } from "@/components/app-shell/app-shell"
 import { AppShellSkeleton } from "@/components/app-shell/app-shell-skeleton"
 import { PlatformBanners } from "@/components/app-shell/platform-banners"
@@ -35,7 +36,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   }
   return (
     <AppShell session={session} banner={<PlatformBanners organizationId={ctx.org.id} role={ctx.role} />}>
-      {children}
+      <PaletteProvider colors={ctx.org.brandPalette}>{children}</PaletteProvider>
     </AppShell>
   )
 }

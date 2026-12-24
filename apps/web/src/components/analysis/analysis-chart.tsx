@@ -5,6 +5,7 @@ import ReactECharts from "echarts-for-react"
 import type EChartsReactCore from "echarts-for-react/lib/core"
 
 import { cn } from "@/lib/utils"
+import { DEFAULT_PALETTE, usePalette } from "./palette"
 import type { AnalysisResult, ChartType, ResultColumn } from "./types"
 
 /**
@@ -12,7 +13,6 @@ import type { AnalysisResult, ChartType, ResultColumn } from "./types"
  * Utilisé par les tableaux de bord, les rapports, l'assistant et les pages partagées.
  */
 
-const PALETTE = ["#4338CA", "#0D9488", "#D97706", "#DB2777", "#2563EB", "#65A30D", "#7C3AED", "#475569"]
 const MUTED = "#8C96AA"
 const GRID = "rgba(140,150,170,0.18)"
 
@@ -56,14 +56,14 @@ function escapeHtml(text: string) {
   return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
 
-export function buildOption(result: AnalysisResult, chart: ChartType) {
+export function buildOption(result: AnalysisResult, chart: ChartType, colors: string[] = DEFAULT_PALETTE) {
   const d = dims(result)
   const m = measures(result)
   const rows = result.rows.slice(0, 200)
   const tooltipFormatter = (col: ResultColumn) => (v: unknown) => formatValue(num(v) ?? v, col)
 
   const base = {
-    color: PALETTE,
+    color: colors,
     animationDuration: 250,
     textStyle: { fontFamily: "inherit" },
     grid: { left: 8, right: 12, top: m.length > 1 || d.length > 1 ? 36 : 16, bottom: 4, containLabel: true },
@@ -103,7 +103,7 @@ export function buildOption(result: AnalysisResult, chart: ChartType) {
           type: "gauge",
           min: 0,
           max: pct ? 1 : Math.max(1, Math.ceil(v * 1.25)),
-          progress: { show: true, width: 14, itemStyle: { color: PALETTE[0] } },
+          progress: { show: true, width: 14, itemStyle: { color: colors[0] } },
           axisLine: { lineStyle: { width: 14, color: [[1, GRID]] } },
           axisTick: { show: false },
           splitLine: { show: false },
@@ -139,7 +139,7 @@ export function buildOption(result: AnalysisResult, chart: ChartType) {
       },
       xAxis: categoryOf(rows.map((r) => name(r))),
       yAxis: axis(0),
-      series: [{ type: "boxplot", itemStyle: { color: "rgba(67,56,202,0.18)", borderColor: PALETTE[0], borderWidth: 1.5 }, data: rows.map((r) => [0, 1, 2, 3, 4].map((i) => value(r, i))) }],
+      series: [{ type: "boxplot", itemStyle: { color: `${colors[0]}2E`, borderColor: colors[0], borderWidth: 1.5 }, data: rows.map((r) => [0, 1, 2, 3, 4].map((i) => value(r, i))) }],
     }
   }
   if (chart === "scatter" && m.length >= 2) {
@@ -165,7 +165,7 @@ export function buildOption(result: AnalysisResult, chart: ChartType) {
       yAxis: [axis(0), { ...axis(1), splitLine: { show: false } }],
       series: [
         { name: m[0].label, type: "bar", barMaxWidth: 28, itemStyle: { borderRadius: [4, 4, 0, 0] }, data: rows.map((r) => value(r)) },
-        { name: m[1].label, type: "line", smooth: true, symbolSize: 6, yAxisIndex: 1, itemStyle: { color: PALETTE[2] }, data: rows.map((r) => value(r, 1)) },
+        { name: m[1].label, type: "line", smooth: true, symbolSize: 6, yAxisIndex: 1, itemStyle: { color: colors[2] }, data: rows.map((r) => value(r, 1)) },
       ],
     }
   }
@@ -216,8 +216,8 @@ export function buildOption(result: AnalysisResult, chart: ChartType) {
     const spans = [...steps.map((v, i) => ({ from: sums[i] - v, to: sums[i], v })), { from: 0, to: total, v: total }]
     // Barre invisible jusqu'au bas de chaque marche ; les passages sous zéro sont coupés en deux.
     const part = (f: (s: { from: number; to: number }) => number) => spans.map((s) => f({ from: Math.min(s.from, s.to), to: Math.max(s.from, s.to) }))
-    const colors = spans.map((s, i) => (i === spans.length - 1 ? PALETTE[0] : s.v >= 0 ? PALETTE[1] : PALETTE[3]))
-    const visible = (f: (s: { from: number; to: number }) => number) => part(f).map((v, i) => ({ value: v, itemStyle: { color: colors[i] } }))
+    const fills = spans.map((s, i) => (i === spans.length - 1 ? colors[0] : s.v >= 0 ? colors[1] : colors[3]))
+    const visible = (f: (s: { from: number; to: number }) => number) => part(f).map((v, i) => ({ value: v, itemStyle: { color: fills[i] } }))
     return {
       ...base,
       tooltip: { trigger: "item", formatter: (p: { name: string; dataIndex: number }) => `${escapeHtml(p.name)}<br/>${formatValue(spans[p.dataIndex].v, m[0])}` },
@@ -296,7 +296,7 @@ export function buildOption(result: AnalysisResult, chart: ChartType) {
 }
 
 /** Atténue tout sauf la valeur choisie : barres et secteurs par opacité, courbes par un repère. */
-function applyHighlight(option: ReturnType<typeof buildOption>, highlight?: string | null) {
+function applyHighlight(option: ReturnType<typeof buildOption>, highlight: string | null | undefined, colors: string[]) {
   if (!highlight) return option
   const o = option as unknown as { xAxis?: { data?: string[] }; yAxis?: { data?: string[] }; series: Record<string, unknown>[] }
   const categories = o.xAxis?.data ?? o.yAxis?.data
@@ -304,7 +304,7 @@ function applyHighlight(option: ReturnType<typeof buildOption>, highlight?: stri
     const data = Array.isArray(s.data) ? s.data : []
     if (s.type === "line" && categories) {
       const i = categories.indexOf(highlight)
-      return i < 0 ? s : { ...s, markLine: { silent: true, symbol: "none", label: { formatter: highlight, color: MUTED }, lineStyle: { color: PALETTE[2], width: 2 }, data: [{ xAxis: i }] } }
+      return i < 0 ? s : { ...s, markLine: { silent: true, symbol: "none", label: { formatter: highlight, color: MUTED }, lineStyle: { color: colors[2], width: 2 }, data: [{ xAxis: i }] } }
     }
     if (!["bar", "pie", "funnel", "treemap"].includes(String(s.type))) return s
     return {
@@ -403,7 +403,8 @@ export const AnalysisChart = forwardRef<EChartsReactCore, Props>(function Analys
   ref
 ) {
   const type: ChartType = chart ?? result.chart ?? "table"
-  const option = useMemo(() => (type === "kpi" || type === "table" || type === "pivot" || type === "map" ? null : applyHighlight(buildOption(result, type), highlight)), [result, type, highlight])
+  const colors = usePalette()
+  const option = useMemo(() => (type === "kpi" || type === "table" || type === "pivot" || type === "map" ? null : applyHighlight(buildOption(result, type, colors), highlight, colors)), [result, type, highlight, colors])
 
   if (type === "kpi") return <KpiValue result={result} format={format} unit={unit} className={className} />
   if (!option) return <ResultTable result={result} className={className} />

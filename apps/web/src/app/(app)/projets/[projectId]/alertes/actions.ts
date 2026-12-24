@@ -59,7 +59,7 @@ async function indicatorOf(ctx: Editor, projectId: string, indicatorId: string) 
 /** Rejoue la règle sur l'historique : l'utilisateur voit quand l'alerte se serait déclenchée. */
 async function preview(ctx: Editor, projectId: string, v: z.output<typeof alertSchema>): Promise<AlertPreview> {
   const indicator = await indicatorOf(ctx, projectId, v.indicatorId)
-  const source = (await loadSources(ctx.org.id, [indicator.definition.dataset_id])).get(indicator.definition.dataset_id)
+  const source = (await loadSources(ctx.org.id, [indicator.definition.dataset_id], ctx.project.id)).get(indicator.definition.dataset_id)
   if (!source) throw new Error("Le jeu de données de cet indicateur n'est plus disponible.")
   return engineFetch<AlertPreview>("/alerts/preview", {
     organization_id: ctx.org.id,

@@ -263,3 +263,24 @@ export async function deleteOrganizationAction(input: unknown): Promise<ActionRe
   revalidatePath("/", "layout")
   redirect("/projets")
 }
+
+const brandKitSchema = z.object({
+  palette: z.array(z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Couleur invalide.")).max(8, "8 couleurs au maximum."),
+  footer: z.string().trim().max(200, "200 caractères au maximum."),
+})
+
+export async function updateBrandKitAction(input: unknown): Promise<ActionResult> {
+  const parsed = brandKitSchema.safeParse(input)
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Charte invalide.")
+  const { org, role } = await requireOrg()
+  if (role !== "org_admin") return fail("Seul un administrateur peut modifier ces réglages.")
+  const writable = await checkWritable(org.id)
+  if (!writable.ok) return fail(writable.message)
+  if (!(await hasFeature(org.id, "custom_logo"))) return fail("La charte personnalisée est incluse dans les formules Pro et Équipe.")
+  const supabase = await createClient()
+  const { error } = await supabase.from("organizations").update({ brand_palette: parsed.data.palette, brand_footer: parsed.data.footer || null }).eq("id", org.id)
+  if (error) return fail(translateError(error.message))
+  await supabase.rpc("log_activity", { org_id: org.id, action_name: "organization.updated", entity_name: "organizations", target_id: org.id })
+  refresh()
+  return { ok: true, message: "Charte enregistrée." }
+}

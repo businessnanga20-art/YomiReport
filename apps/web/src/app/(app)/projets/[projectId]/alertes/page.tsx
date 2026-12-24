@@ -43,7 +43,8 @@ export default async function AlertsPage({ params }: { params: Promise<{ project
   const scalar = (indicatorRows ?? []).map(toIndicatorRecord).filter((i) => canWatch(i.definition.plan))
   const sources = await loadSources(
     org.id,
-    scalar.map((i) => i.definition.dataset_id)
+    scalar.map((i) => i.definition.dataset_id),
+    projectId
   )
   const indicators: AlertIndicator[] = scalar.map((i) => {
     const dateColumns = (sources.get(i.definition.dataset_id)?.columns ?? []).filter(isDateColumn).map((c) => c.name)

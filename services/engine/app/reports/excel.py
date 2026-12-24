@@ -352,7 +352,7 @@ def build_workbook(
     )
     wb.set_properties({"title": doc.title, "company": doc.organization, "comments": "Généré avec YomiReport"})
     f = _Formats(wb, doc.brand)
-    colors = palette(doc.brand)
+    colors = palette(doc.colors or doc.brand)
     used: set[str] = set()
     summary = wb.add_worksheet(sheet_name(SUMMARY_SHEET, used))
     _write_summary(wb, summary, doc, f, logo)

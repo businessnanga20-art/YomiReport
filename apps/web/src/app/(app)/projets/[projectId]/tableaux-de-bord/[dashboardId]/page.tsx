@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { ChevronLeftIcon } from "lucide-react"
 
+import { CommentsButton } from "@/components/comments/comments-button"
 import { DashboardWorkspace } from "@/components/dashboards/dashboard-workspace"
 import { DashboardSkeleton } from "@/components/dashboards/dashboard-skeleton"
 import { EMPTY_FILTERS } from "@/components/dashboards/types"
@@ -58,7 +59,7 @@ async function DashboardContent({ params }: { params: Params }) {
   const widgets = sortWidgets((widgetRows ?? []).map(toWidgetRecord))
   const sources = new Map(projectSources.map((s) => [s.datasetId, s]))
   const missing = widgets.map((w) => w.config.dataset_id).filter((id) => !sources.has(id))
-  if (missing.length) for (const [id, s] of await loadSources(org.id, missing)) sources.set(id, s)
+  if (missing.length) for (const [id, s] of await loadSources(org.id, missing, projectId)) sources.set(id, s)
 
   const stored = parseSettings(dashboard.filters)
   const settings = { ...stored, dataset_id: stored.dataset_id ?? widgets[0]?.config.dataset_id ?? projectSources[0]?.datasetId ?? null }
@@ -91,10 +92,13 @@ async function DashboardContent({ params }: { params: Params }) {
 
   return (
     <>
-      <Link href={`/projets/${projectId}/tableaux-de-bord`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeftIcon className="size-4" />
-        Tableaux de bord
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href={`/projets/${projectId}/tableaux-de-bord`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ChevronLeftIcon className="size-4" />
+          Tableaux de bord
+        </Link>
+        <CommentsButton projectId={projectId} target={{ type: "dashboard", id: dashboard.id }} />
+      </div>
       <DashboardWorkspace
         key={dashboard.id}
         projectId={projectId}

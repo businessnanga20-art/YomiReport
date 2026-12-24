@@ -37,6 +37,7 @@ const PARAM_LABELS: Record<string, string> = {
   keep_last: "Caractères visibles à la fin",
   keep_original: "Conserver la colonne d'origine",
   keywords: "Mots-clés",
+  kind: "Élément à extraire",
   label: "Libellé",
   left: "Opérande de gauche",
   mapping: "Table de correspondance",
@@ -46,6 +47,7 @@ const PARAM_LABELS: Record<string, string> = {
   min: "Minimum",
   mode: "Casse",
   on_invalid: "Valeurs invalides",
+  other: "Valeur si rien ne correspond",
   op: "Opération",
   rates: "Taux de change",
   regex: "Motif (expression régulière)",
@@ -53,6 +55,7 @@ const PARAM_LABELS: Record<string, string> = {
   right: "Opérande de droite",
   row: "Ligne d'en-tête (n°)",
   rows: "Lignes (positions)",
+  rules: "Catégories et mots-clés",
   separator: "Séparateur",
   source_currency: "Monnaie d'origine",
   source_unit: "Unité d'origine",
@@ -79,6 +82,7 @@ const ENUM_LABELS: Record<string, Record<string, string>> = {
   aggfunc: { first: "Première valeur", sum: "Somme", mean: "Moyenne", count: "Nombre", min: "Minimum", max: "Maximum" },
   decimal: { ",": "Virgule ( , )", ".": "Point ( . )" },
   thousands: { " ": "Espace", ".": "Point", ",": "Virgule", "'": "Apostrophe", "": "Aucun" },
+  kind: { email: "Adresse e-mail", phone: "Téléphone", url: "Adresse web", date: "Date", number: "Nombre", hashtag: "Mot-dièse" },
   op: { "+": "+", "-": "−", "*": "×", "/": "÷" },
 }
 

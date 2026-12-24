@@ -12,7 +12,7 @@ import { refreshSheetAction, setSheetAutoAction } from "./sheet-actions"
 
 type SyncResult = { unchanged?: boolean; rows?: number; corrections?: { applied: number; failed: unknown[] } | null }
 
-/** « Actualiser » une feuille Google Sheets, et réglage de l'actualisation quotidienne. */
+/** « Actualiser » une source connectée, et réglage de l'actualisation quotidienne. */
 export function SheetRefreshButton({ projectId, datasetId, auto, disabled }: { projectId: string; datasetId: string; auto: boolean; disabled?: boolean }) {
   const router = useRouter()
   const [jobId, setJobId] = useState<string | null>(null)
@@ -28,7 +28,7 @@ export function SheetRefreshButton({ projectId, datasetId, auto, disabled }: { p
     notified.current = job.id
     const r = (job.payload?.result ?? {}) as SyncResult
     if (job.status === "echoue") toast.error(job.error ?? "L'actualisation a échoué.")
-    else if (r.unchanged) toast.success("La feuille n'a pas changé.")
+    else if (r.unchanged) toast.success("La source n'a pas changé.")
     else {
       const failed = r.corrections?.failed.length ?? 0
       const done = r.corrections?.applied ? ` ${r.corrections.applied} correction(s) réappliquée(s).` : ""

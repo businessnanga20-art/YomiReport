@@ -125,6 +125,7 @@ export function ReportsBoard({
               {templates.map((r) => (
                 <ReportCard
                   key={r.id}
+                  projectId={projectId}
                   report={r}
                   editable={editable}
                   datasetName={datasetName(r.config.dataset_id)}
@@ -145,6 +146,7 @@ export function ReportsBoard({
               {others.map((r) => (
                 <ReportCard
                   key={r.id}
+                  projectId={projectId}
                   report={r}
                   editable={editable}
                   datasetName={datasetName(r.config.dataset_id)}

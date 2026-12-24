@@ -67,7 +67,7 @@ export type ShareLink = {
 export type ShareResolution =
   | { state: "invalid" }
   | { state: "locked"; link: ShareLink; organizationName: string }
-  | { state: "ok"; link: ShareLink; organizationName: string; brandColor: string | null; logoUrl: string | null }
+  | { state: "ok"; link: ShareLink; organizationName: string; brandPalette: string[]; brandColor: string | null; logoUrl: string | null }
 
 export function isExpired(expiresAt: string | null): boolean {
   return Boolean(expiresAt && new Date(expiresAt).getTime() <= Date.now())
@@ -102,8 +102,8 @@ export async function resolveShare(token: string): Promise<ShareResolution> {
   const link = await findActiveLink(token)
   if (!link) return { state: "invalid" }
   const admin = createAdminClient()
-  const { data: org } = await admin.from("organizations").select("name, status, brand_color, logo_url").eq("id", link.organization_id).maybeSingle()
+  const { data: org } = await admin.from("organizations").select("name, status, brand_color, brand_palette, logo_url").eq("id", link.organization_id).maybeSingle()
   if (!org || org.status === "suspendu") return { state: "invalid" }
   if (!(await isUnlocked(link))) return { state: "locked", link, organizationName: org.name }
-  return { state: "ok", link, organizationName: org.name, brandColor: org.brand_color ?? null, logoUrl: org.logo_url ?? null }
+  return { state: "ok", link, organizationName: org.name, brandPalette: org.brand_palette, brandColor: org.brand_color ?? null, logoUrl: org.logo_url ?? null }
 }

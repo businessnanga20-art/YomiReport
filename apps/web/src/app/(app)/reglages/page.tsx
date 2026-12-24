@@ -8,6 +8,7 @@ import { isPast } from "@/lib/format"
 import { getPlanState } from "@/lib/limits"
 import { siteUrl } from "@/lib/supabase/env"
 import { createClient } from "@/lib/supabase/server"
+import { BrandKitCard } from "./brand-kit-card"
 import { BrandingCard } from "./branding-card"
 import { InvitationsCard } from "./invitations-card"
 import { MembersCard } from "./members-card"
@@ -44,6 +45,7 @@ async function SettingsContent() {
         }}
       />
       <BrandingCard logoUrl={org.logoUrl} allowed={brandingAllowed} orgName={org.name} />
+      <BrandKitCard palette={org.brandPalette} footer={org.brandFooter ?? ""} allowed={brandingAllowed} />
       <MembersCard
         currentUserId={user.id}
         members={(members ?? []).map((m) => ({

@@ -9,7 +9,10 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.client import AIError, ai_available
+from app.ai.translate import Language, TranslateError, categories, translate
+from app.io import read_table
 from app.pdf import PdfError, extract_tables, to_workbook
+from app.routes.indicators import _local
 from app.supa import Supa, SupabaseError, assert_org_path
 from app.tools.generate import Kind, generate
 from app.tools.templates import TEMPLATES, build_template
@@ -114,6 +117,43 @@ def generate_code(body: GenerateIn) -> dict[str, str]:
             user_id=body.user_id,
         )
     except AIError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    finally:
+        supa.close()
+
+
+class TranslateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    organization_id: str
+    user_id: str | None = None
+    storage_path: str
+    column: str = Field(min_length=1, max_length=300)
+    language: Language
+
+
+@router.post("/tools/translate")
+def translate_column(body: TranslateIn) -> dict[str, dict[str, str]]:
+    """Propose une table de correspondance ; rien n'est modifié dans les données."""
+    if not ai_available():
+        raise HTTPException(422, "La traduction demande l'IA, qui n'est pas encore activée.")
+    (path,) = _local(body.organization_id, body.storage_path)
+    df = read_table(path)
+    if body.column not in df.columns:
+        raise HTTPException(422, "Cette colonne n'existe plus : rechargez la page.")
+    supa = Supa()
+    try:
+        values = categories(df[body.column])
+        return {
+            "mapping": translate(
+                values,
+                body.language,
+                supa=supa,
+                organization_id=body.organization_id,
+                user_id=body.user_id,
+            )
+        }
+    except (TranslateError, AIError) as exc:
         raise HTTPException(422, str(exc)) from exc
     finally:
         supa.close()

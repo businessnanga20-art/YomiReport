@@ -18,6 +18,7 @@ import { WorkspaceEmpty } from "../workspace-empty"
 import { WorkspaceJobs } from "../workspace-jobs"
 import { CorrectionPlan, type PlanAnomaly } from "./correction-plan"
 import { RecipesCard } from "./recipes-card"
+import { TranslateCard } from "./translate-card"
 
 export const metadata: Metadata = { title: "Corrections" }
 
@@ -51,7 +52,7 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
           .eq("audit_id", audit.id)
           .eq("organization_id", org.id)
       : Promise.resolve({ data: [] }),
-    supabase.from("columns").select("name").eq("dataset_version_id", version.id).eq("organization_id", org.id).order("position"),
+    supabase.from("columns").select("name, is_sensitive").eq("dataset_version_id", version.id).eq("organization_id", org.id).order("position"),
     supabase
       .from("dataset_versions")
       .select("quality_score")
@@ -168,6 +169,9 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
             />
           )}
 
+          {!ws.project.archived && (
+            <TranslateCard projectId={projectId} datasetId={dataset.id} versionId={version.id} columns={(cols ?? []).filter((c) => !c.is_sensitive).map((c) => c.name)} />
+          )}
           <RecipesCard
             projectId={projectId}
             datasetId={dataset.id}

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { ArchiveIcon, ArchiveRestoreIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { ArchiveIcon, ArchiveRestoreIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Field, FormAlert } from "@/components/forms/field"
@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input"
 import type { Role } from "@/lib/roles"
 import { deleteProjectAction, setProjectArchivedAction } from "./actions"
+import { AccessDialog } from "./access-dialog"
 import { ProjectDialog, type ProjectFormValues } from "./project-dialog"
 
 export function ProjectMenu({
@@ -29,6 +30,7 @@ export function ProjectMenu({
   role: Role
 }) {
   const [editOpen, setEditOpen] = useState(false)
+  const [accessOpen, setAccessOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [confirm, setConfirm] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -61,6 +63,12 @@ export function ProjectMenu({
             <PencilIcon />
             Renommer / modifier
           </DropdownMenuItem>
+          {!archived && (
+            <DropdownMenuItem onClick={() => setAccessOpen(true)}>
+              <UsersIcon />
+              Accès…
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={toggleArchive} disabled={pending}>
             {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
             {archived ? "Restaurer" : "Archiver"}
@@ -77,6 +85,7 @@ export function ProjectMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <AccessDialog projectId={project.id!} open={accessOpen} onOpenChange={setAccessOpen} />
       <ProjectDialog open={editOpen} onOpenChange={setEditOpen} project={project} />
 
       <Dialog
