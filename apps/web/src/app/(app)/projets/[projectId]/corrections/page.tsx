@@ -17,6 +17,7 @@ import { ScoreRing, scoreTone } from "../score-ring"
 import { WorkspaceEmpty } from "../workspace-empty"
 import { WorkspaceJobs } from "../workspace-jobs"
 import { CorrectionPlan, type PlanAnomaly } from "./correction-plan"
+import { QuickClean } from "./quick-clean"
 import { RecipesCard } from "./recipes-card"
 import { TranslateCard } from "./translate-card"
 
@@ -52,7 +53,7 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
           .eq("audit_id", audit.id)
           .eq("organization_id", org.id)
       : Promise.resolve({ data: [] }),
-    supabase.from("columns").select("name, is_sensitive").eq("dataset_version_id", version.id).eq("organization_id", org.id).order("position"),
+    supabase.from("columns").select("name, is_sensitive, detected_type, semantic_role, missing_count:profile->missing_count, distinct_count:profile->distinct_count").eq("dataset_version_id", version.id).eq("organization_id", org.id).order("position"),
     supabase
       .from("dataset_versions")
       .select("quality_score")
@@ -115,7 +116,7 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
             <ScoreRing score={current} size={96} />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm text-muted-foreground">Score de qualité de la version {version.version_number}</p>
-              {gain !== null ? (
+              {gain !== null && Math.abs(gain) >= 0.1 ? (
                 <p className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                   <TrendingUpIcon className={cn("size-5", scoreTone(current))} />
                   {initial !== null && Math.round(initial)} → {current !== null && Math.round(current)}
@@ -125,7 +126,7 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
                   </span>
                 </p>
               ) : (
-                <p className="text-lg font-semibold tracking-tight">Point de départ : données telles qu&apos;importées</p>
+                <p className="text-lg font-semibold tracking-tight">{gain === null ? "Point de départ : données telles qu'importées" : "Score inchangé depuis l'import"}</p>
               )}
               <p className="text-sm text-muted-foreground">
                 Objectif : dépasser 95/100. Chaque correction appliquée relance l&apos;audit et met le score à jour.
@@ -137,6 +138,25 @@ export default async function CorrectionsPage({ params, searchParams }: PageProp
               <ArrowRightIcon data-icon="inline-end" />
             </Link>
           </section>
+
+          {!ws.project.archived && !operationsError && (cols ?? []).length > 0 && (
+            <QuickClean
+              key={version.id}
+              datasetId={dataset.id}
+              versionId={version.id}
+              rowCount={version.row_count ?? 0}
+              exactDuplicates={anomalies.find((a) => a.code === "DOU-01" && a.status === "ouverte")?.affected_rows ?? null}
+              columns={(cols ?? []).map((c) => ({
+                name: c.name,
+                type: c.detected_type,
+                role: c.semantic_role,
+                sensitive: c.is_sensitive,
+                missing: Number(c.missing_count ?? 0),
+                distinct: Number(c.distinct_count ?? 0),
+                numeric: c.detected_type === "entier" || c.detected_type === "decimal",
+              }))}
+            />
+          )}
 
           {audit?.status !== "termine" ? (
             running ? (

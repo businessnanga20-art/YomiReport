@@ -44,13 +44,16 @@ export function CreateDashboardDialog({
   const { loading, items, error: loadError } = useProposals(projectId, datasetId, open && mode === "auto")
   const fresh = items.filter((p) => !p.already)
   const selectedIndicators = pickedIndicators ?? new Set(datasetIndicators.map((i) => i.id))
-  // Par défaut : 4 chiffres clés et 4 graphiques proposés si aucun indicateur n'existe encore.
+  // Graphiques choisis par le moteur pour leur variété (évolution, part, classement, croisement…).
+  const featured = fresh.filter((p) => p.featured !== null).sort((a, b) => (a.featured ?? 0) - (b.featured ?? 0))
+  const charts = featured.length ? featured : fresh.filter((p) => !p.scalar).slice(0, 6)
+  // Par défaut : 4 chiffres clés et 6 graphiques proposés si aucun indicateur n'existe encore.
   const selectedKeys =
     pickedKeys ??
     new Set(
       datasetIndicators.length
         ? []
-        : [...fresh.filter((p) => p.scalar).slice(0, 4), ...fresh.filter((p) => !p.scalar).slice(0, 4)].map((p) => p.key)
+        : [...fresh.filter((p) => p.scalar).slice(0, 4), ...charts].map((p) => p.key)
     )
 
   function reset() {
@@ -63,10 +66,12 @@ export function CreateDashboardDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!name.trim()) return setError("Donnez un nom au tableau de bord.")
+    const source = datasets.find((d) => d.id === datasetId)?.name
+    const title = name.trim() || (mode === "auto" && source ? `Tableau de bord : ${source}` : "")
+    if (!title) return setError("Donnez un nom au tableau de bord.")
     start(async () => {
       const res = await createDashboardAction(projectId, {
-        name,
+        name: title,
         mode,
         dataset_id: mode === "auto" ? datasetId : null,
         indicator_ids: mode === "auto" ? [...selectedIndicators] : [],
@@ -110,7 +115,7 @@ export function CreateDashboardDialog({
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mode de création">
             {(
               [
-                ["auto", SparklesIcon, "Générer automatiquement", "À partir des indicateurs du projet et des propositions."],
+                ["auto", SparklesIcon, "Générer automatiquement", "Présentation rédigée pour la direction, chiffres clés et graphiques."],
                 ["empty", LayoutDashboardIcon, "Tableau vide", "Vous ajoutez les éléments un par un."],
               ] as const
             ).map(([key, Icon, title, desc]) => (

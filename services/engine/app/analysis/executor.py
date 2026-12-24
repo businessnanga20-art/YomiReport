@@ -20,6 +20,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
+from app.analysis.charting import reading, suggest_chart
 from app.analysis.columns import (
     Kind,
     parse_scalar_date,
@@ -687,23 +688,6 @@ def _columns_meta(plan: AnalysisPlan) -> list[dict[str, Any]]:
     return cols
 
 
-def suggest_chart(plan: AnalysisPlan) -> str:
-    if plan.chart:
-        return plan.chart
-    if plan.count_groups or not plan.dimensions:
-        return "kpi"
-    if plan.comparison:
-        return "bar"
-    if len(plan.dimensions) >= 2:
-        return "stacked_bar" if plan.dimensions[0].bucket or len(plan.dimensions) == 2 else "pivot"
-    d = plan.dimensions[0]
-    if d.bucket:
-        return "line"
-    if any(m.agg == "percent_of_total" for m in plan.measures):
-        return "donut"
-    return "bar"
-
-
 def _pct(a: Any, b: Any) -> float | None:
     if a is None or b is None or not isinstance(a, (int, float)) or a == 0:
         return None
@@ -739,41 +723,31 @@ def _merge(plan: AnalysisPlan, a: _Raw, b: _Raw) -> list[dict[str, Any]]:
     return out
 
 
-def summarize(
-    plan: AnalysisPlan,
-    columns: list[dict[str, Any]],
-    rows: list[dict[str, Any]],
-    rng: DateRange | None,
-    comparison: bool,
-) -> str:
-    measures = [c for c in columns if c["role"] == "measure"]
-    if not measures:
-        return ""
-    m = measures[0]
-    when = f" ({period_label(rng)})" if rng else ""
-    if not rows:
-        return "Aucune donnée ne correspond à ces critères."
-    if comparison and not plan.dimensions:
-        r = rows[0]
-        a, b, pct = r.get(f"{m['key']}__a"), r.get(f"{m['key']}__b"), r.get(f"{m['key']}__pct")
-        trend = ""
-        if pct is not None:
-            trend = f", soit {'+' if pct >= 0 else '−'}{fmt_number(abs(pct), 'percent')}"
-        return (
-            f"{m['label']} : {fmt_number(b, m['type'])} contre {fmt_number(a, m['type'])}{trend}."
-        )
-    if comparison:
-        return f"Comparaison de « {m['label']} » sur {len(rows)} groupe(s)."
-    if not plan.dimensions or plan.count_groups:
-        return f"{m['label']}{when} : {fmt_number(rows[0].get(m['key']), m['type'])}."
-    top = rows[0]
-    dim = columns[0]
-    return (
-        f"{m['label']}{when} sur {len(rows)} groupe(s) ; « {top.get('d0')} » arrive en tête "
-        f"avec {fmt_number(top.get(m['key']), m['type'])}."
-        if not plan.dimensions[0].bucket and dim["role"] == "dimension"
-        else f"{m['label']}{when} : {len(rows)} point(s) {_dimension_text(plan.dimensions[0])}."
-    )
+def _auto_bins(plan: AnalysisPlan, path: Path) -> AnalysisPlan:
+    """Remplace les tranches automatiques par des bornes rondes (6 à 10 classes)."""
+    if not any(d.auto_bins for d in plan.dimensions):
+        return plan
+    dims = []
+    for d in plan.dimensions:
+        if d.auto_bins:
+            values = typed_column(path, d.column, "number").drop_null()
+            if not len(values):
+                raise PlanError(f"La colonne « {d.column} » ne contient aucun nombre exploitable.")
+            # Les 1 % extrêmes vont dans les classes ouvertes des bouts.
+            lo, hi = (float(v) for v in pc.quantile(values, [0.01, 0.99]).to_pylist())
+            step = _round_step((hi - lo) / 8) if hi > lo else 1.0
+            if pc.all(pc.equal(pc.floor(values), values)).as_py():
+                step = max(1.0, step)
+            edges = [round(math.floor(lo / step) * step + step * (i + 1), 10) for i in range(12)]
+            edges = [e for e in edges if e < hi] or [edges[0]]
+            d = d.model_copy(update={"auto_bins": False, "bins": edges})
+        dims.append(d)
+    return plan.model_copy(update={"dimensions": dims})
+
+
+def _round_step(raw: float) -> float:
+    mag = 10 ** math.floor(math.log10(raw))
+    return next(k * mag for k in (1, 2, 2.5, 5, 10) if k * mag >= raw * 0.999)
 
 
 def run_plan(
@@ -791,6 +765,8 @@ def run_plan(
     ref = plan.reference_date or today
     schema = schema_columns(path)
     _check_columns(plan, schema)
+    source_plan = plan
+    plan = _auto_bins(plan, path)
 
     rng = resolve_period(plan.period, path, today)
     columns = _columns_meta(plan)
@@ -876,16 +852,16 @@ def run_plan(
         "row_count": len(rows),
         "truncated": truncated,
         "rows_considered": considered,
-        "chart": suggest_chart(plan),
+        "chart": suggest_chart(plan, columns, rows),
         "period": rng.to_dict()
         if rng and plan.period and (plan.period.relative or plan.period.start or plan.period.end)
         else None,
         "periods": periods,
         "comparison": plan.comparison.type if plan.comparison else None,
         "method": describe(plan, rng, ref_rng, considered),
-        "summary": summarize(plan, columns, rows, rng, bool(plan.comparison)),
+        "summary": reading(plan, columns, rows, f" ({period_label(rng)})" if rng else ""),
         "warnings": warnings,
-        "plan": plan.model_dump(mode="json", exclude_none=True),
+        "plan": source_plan.model_dump(mode="json", exclude_none=True),
     }
     if source_label:
         result["source"] = source_label

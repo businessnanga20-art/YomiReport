@@ -17,9 +17,9 @@ import {
 import { toast } from "sonner"
 
 import { AnalysisChart } from "@/components/analysis/analysis-chart"
+import { canDraw, chartGroups, resolveChart } from "@/components/analysis/chart-catalog"
 import type { ChartType } from "@/components/analysis/types"
 import { formatTarget } from "@/components/indicators/format"
-import { CHART_OPTIONS } from "@/components/indicators/plan-builder"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils"
 import { downloadCsv, downloadDataUrl, fileSlug } from "./export"
 import { type WidgetOutcome, type WidgetRecord, widgetHeight } from "./types"
 
-const NON_ECHARTS = new Set<ChartType>(["kpi", "table", "pivot", "map"])
+const NON_ECHARTS = new Set<ChartType>(["kpi", "table", "pivot"])
 
 export const WIDTHS = [
   { value: 3, label: "1/4" },
@@ -82,7 +82,8 @@ export function WidgetCard({
   const total = widgetHeight(h)
   const chartHeight = Math.max(60, total - 64)
   const result = outcome?.ok ? outcome.result : null
-  const canPng = Boolean(result) && !NON_ECHARTS.has(widget.type) && (result?.rows.length ?? 0) > 0
+  const shown = result ? resolveChart(result, widget.type) : widget.type
+  const canPng = Boolean(result) && !NON_ECHARTS.has(shown) && (result?.rows.length ?? 0) > 0
 
   function exportPng() {
     const instance = chartRef.current?.getEchartsInstance()
@@ -163,11 +164,11 @@ export function WidgetCard({
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{outcome.error}</span>
           </p>
-        ) : widget.type === "table" || widget.type === "pivot" ? (
+        ) : shown === "table" || shown === "pivot" ? (
           <div className="overflow-auto" style={{ maxHeight: chartHeight }}>
-            <AnalysisChart result={outcome.result} chart="table" format={widget.config.format} unit={widget.config.unit} />
+            <AnalysisChart result={outcome.result} chart={shown} format={widget.config.format} unit={widget.config.unit} />
           </div>
-        ) : widget.type === "kpi" ? (
+        ) : shown === "kpi" ? (
           <div className="flex h-full flex-col justify-center">
             <AnalysisChart result={outcome.result} chart="kpi" format={widget.config.format} unit={widget.config.unit} />
             {widget.config.target != null && (
@@ -178,17 +179,22 @@ export function WidgetCard({
             )}
           </div>
         ) : (
-          <AnalysisChart ref={chartRef} result={outcome.result} chart={widget.type} height={chartHeight} format={widget.config.format} unit={widget.config.unit} ariaLabel={widget.config.title} />
+          <AnalysisChart ref={chartRef} result={outcome.result} chart={shown} height={chartHeight} format={widget.config.format} unit={widget.config.unit} ariaLabel={widget.config.title} />
         )}
       </div>
 
       {editing && onChange && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
           <NativeSelect aria-label="Type d'affichage" className="w-36 [&_select]:h-7 [&_select]:text-xs" value={widget.type} onChange={(e) => onChange({ type: e.target.value as ChartType })}>
-            {CHART_OPTIONS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
+            <option value="auto">Automatique</option>
+            {chartGroups().map((g) => (
+              <optgroup key={g.group} label={g.group}>
+                {g.options.map((c) => (
+                  <option key={c.value} value={c.value} disabled={result ? !canDraw(result, c.value) : false}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </NativeSelect>
           <NativeSelect aria-label="Largeur" className="w-32 [&_select]:h-7 [&_select]:text-xs" value={w} onChange={(e) => onChange({ w: Number(e.target.value) })}>

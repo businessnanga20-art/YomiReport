@@ -11,7 +11,7 @@ import type { Json } from "@/lib/supabase/database.types"
 
 type J = NonNullable<Json>
 type Ctx = Awaited<ReturnType<typeof dashboardContext>>
-type Snapshot = { filters: Json; widgets: { type: ChartType; config: WidgetConfig; position: WidgetPosition }[] }
+type Snapshot = { filters: Json; layout?: Json; widgets: { type: ChartType; config: WidgetConfig; position: WidgetPosition }[] }
 export type DashboardVersion = { id: string; label: string; createdAt: string; widgets: number }
 
 const KEEP = 30
@@ -33,7 +33,7 @@ async function snapshot({ supabase, dashboard, org }: Ctx, label: string) {
   const widgets = rows.map(toWidgetRecord).map(({ type, config, position }) => ({ type, config, position }))
   const { error } = await supabase
     .from("dashboard_versions")
-    .insert({ organization_id: org.id, dashboard_id: dashboard.id, label, snapshot: { filters: dashboard.filters, widgets } as unknown as J })
+    .insert({ organization_id: org.id, dashboard_id: dashboard.id, label, snapshot: { filters: dashboard.filters, layout: dashboard.layout, widgets } as unknown as J })
   if (error) throw new Error(translateError(error.message))
   return rows.map((r) => r.id)
 }
@@ -72,7 +72,7 @@ export async function restoreDashboardVersionAction(dashboardId: string, version
       const { error } = await supabase.from("dashboard_widgets").delete().in("id", previous).eq("dashboard_id", dashboard.id)
       if (error) return fail(translateError(error.message))
     }
-    const { error } = await supabase.from("dashboards").update({ filters: (saved.filters ?? {}) as J }).eq("id", dashboard.id).eq("organization_id", org.id)
+    const { error } = await supabase.from("dashboards").update({ filters: (saved.filters ?? {}) as J, ...(saved.layout ? { layout: saved.layout as J } : {}) }).eq("id", dashboard.id).eq("organization_id", org.id)
     if (error) return fail(translateError(error.message))
     revalidatePath(`/projets/${dashboard.project_id}/tableaux-de-bord`, "layout")
     return { ok: true, message: `Version « ${version.label} » restaurée.` }

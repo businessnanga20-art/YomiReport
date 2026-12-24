@@ -83,7 +83,7 @@ function stepSummary(step: Step): string {
   return parts.join(" · ")
 }
 
-function useApply(ctx: Ctx) {
+export function useApply(ctx: Pick<Ctx, "datasetId" | "versionId">) {
   const { track, busy } = useWorkspaceJobs()
   const [pending, startTransition] = useTransition()
   const apply = (steps: Step[], anomalyIds: string[], note?: string, after?: () => void) =>
@@ -478,7 +478,7 @@ function ParamsEditor({
   )
 }
 
-function PreviewDialog({
+export function PreviewDialog({
   open,
   onOpenChange,
   ctx,
@@ -490,7 +490,7 @@ function PreviewDialog({
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
-  ctx: Ctx
+  ctx: Pick<Ctx, "datasetId">
   step: Step
   title: string
   applying: boolean
@@ -520,7 +520,7 @@ function PreviewDialog({
 }
 
 /** Charge l'aperçu à l'ouverture (et à chaque changement d'étape). */
-function PreviewLoader({ ctx, step }: { ctx: Ctx; step: Step }) {
+function PreviewLoader({ ctx, step }: { ctx: Pick<Ctx, "datasetId">; step: Step }) {
   const key = JSON.stringify(step)
   const [state, setState] = useState<{ key: string; data?: PreviewResult; error?: string } | null>(null)
   useEffect(() => {

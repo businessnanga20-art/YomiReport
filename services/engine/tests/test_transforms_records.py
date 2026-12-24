@@ -129,7 +129,7 @@ def test_cap_values():
     with pytest.raises(TransformError, match="au moins une borne"):
         run(df, "cap_values", column="n")
     with pytest.raises(TransformError, match="n'est pas numérique"):
-        run(raw(n=["1"]), "cap_values", column="n", max=1)
+        run(raw(n=["abc"]), "cap_values", column="n", max=1)
 
 
 def test_fix_swapped_dates():

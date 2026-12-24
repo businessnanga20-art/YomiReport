@@ -93,6 +93,35 @@ def test_impute_mode_constant_ffill():
     ]
 
 
+def test_impute_next_interpolated_and_by_group():
+    df = raw(v=["Conakry", None, "Kindia", None])
+    assert run(df, "impute", column="v", method="bfill").df["v"].tolist()[:3] == [
+        "Conakry",
+        "Kindia",
+        "Kindia",
+    ]
+    df = pd.DataFrame(
+        {
+            "g": pd.Series(["a", "a", "b", "b", "c"], dtype="string"),
+            "n": pd.Series([10, None, 30, None, None], dtype="Float64"),
+        }
+    )
+    grouped = run(df, "impute", column="n", method="group_mean", group_column="g")
+    assert [float(x) for x in grouped.df["n"]] == [10, 10, 30, 30, 20]
+    assert "groupe" in grouped.warnings[0]
+    line = run(df, "impute", column="n", method="interpolate").df["n"]
+    assert float(line[1]) == 20 and pd.isna(line[4])
+    with pytest.raises(TransformError, match="groupes"):
+        run(df, "impute", column="n", method="group_mean")
+
+
+def test_drop_missing_rows():
+    df = raw(a=["1", None, "3", ""], b=["x", "y", None, " "])
+    assert run(df, "drop_missing_rows", columns=["a"]).df["b"].isna().tolist() == [False, True]
+    assert len(run(df, "drop_missing_rows", columns=["a", "b"]).df) == 1
+    assert len(run(df, "drop_missing_rows", columns=["a", "b"], how="all").df) == 3
+
+
 def test_impute_errors():
     with pytest.raises(TransformError, match="n'est pas numérique"):
         run(raw(v=["a", None]), "impute", column="v", method="mean")
@@ -219,3 +248,38 @@ def test_extract_pattern():
 def test_extract_pattern_invalid_regex():
     with pytest.raises(TransformError, match="expression régulière"):
         run(raw(a=["x"]), "extract_pattern", column="a", regex="([", into="b")
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "Float64", "boolean", "float64"])
+def test_typed_columns_with_gaps_can_be_saved(dtype):
+    """Une colonne convertie en nombre garde ses vides quand la version est enregistrée."""
+    from app.datastore import frame_to_table
+
+    values = [True, None, False] if dtype == "boolean" else [1, None, 3]
+    table = frame_to_table(pd.DataFrame({"a": pd.Series(values, dtype=dtype)}))
+    assert table["a"].to_pylist() == values
+
+
+def test_numbers_stored_as_text_can_be_filled():
+    """À l'import, les nombres arrivent en texte : le remplissage n'exige pas de conversion."""
+    from app.transforms.kernels import op_impute
+
+    numbers = pd.Series(["10", None, "20", " ", "1 200,5"], dtype="string")
+    df = pd.DataFrame({"q": numbers, "t": ["a", None, "5", "b", "c"]})
+    for method in ("mean", "median", "interpolate"):
+        assert op_impute(df, "q", method)["q"].notna().sum() == 5, method
+    assert op_impute(df, "q", "median")["q"].tolist() == [10, 20, 20, 20, 1200.5]
+    with pytest.raises(ValueError, match="convertissez-la"):
+        op_impute(df, "t", "median")
+    step = {"op": "impute", "params": {"column": "q", "method": "median"}}
+    assert apply_step(df, step).rows_affected == 2
+
+
+def test_written_months_are_not_lost():
+    """« 6 janv. 2026 » est une date valable : la conversion « sûre » ne doit rien vider."""
+    texts = ["6 janv. 2026", "1er février 2026", "15 déc 2026", "06/01/2026", "2026-01-06"]
+    formats = ["%d/%m/%Y", "%Y-%m-%d", "%d %b %Y"]
+    step = {"op": "to_date", "params": {"column": "d", "formats": formats}}
+    result = apply_step(pd.DataFrame({"d": texts}), step)
+    assert result.df["d"].notna().all() and result.df["d"].iloc[0] == pd.Timestamp("2026-01-06")
+    assert result.warnings == []

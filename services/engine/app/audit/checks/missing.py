@@ -38,7 +38,14 @@ def check_man01(t: AuditTable) -> list[Anomaly]:
         missing_rate = float(c.missing_mask.sum()) / t.n
         if count == 0 or count == t.n or missing_rate > 0.5:
             continue
-        method = _impute_method(t, c.name)
+        measure = _impute_method(t, c.name) == "median"
+        # On n'invente ni une date, ni un numéro : à compléter à la source ou à laisser vide.
+        invented = not measure and (t.is_date_col(c) or t.is_code_col(c))
+        fill = (
+            step("impute", column=c.name, method="median")
+            if measure
+            else step("impute", column=c.name, method="constant", value="Non renseigné")
+        )
         out.append(
             t.anomaly(
                 "MAN-01",
@@ -51,13 +58,16 @@ def check_man01(t: AuditTable) -> list[Anomaly]:
                 "Les moyennes et les taux ne porteront que sur les lignes renseignées : si les "
                 "vides ne "
                 "sont pas répartis au hasard, les résultats seront biaisés.",
-                [
+                []
+                if invented
+                else [
                     with_effect(
-                        step("impute", column=c.name, method=method),
-                        f"{format_count(count)} cellule(s) seront complétées par la "
-                        f"{'médiane' if method == 'median' else 'valeur la plus fréquente'} — "
-                        "attention, c'est "
-                        "une hypothèse, pas une donnée observée",
+                        fill,
+                        f"{format_count(count)} cellule(s) seront complétées par la médiane : "
+                        "c'est une estimation, pas une donnée observée"
+                        if measure
+                        else f"{format_count(count)} cellule(s) porteront la mention "
+                        "« Non renseigné »",
                     )
                 ],
                 details={

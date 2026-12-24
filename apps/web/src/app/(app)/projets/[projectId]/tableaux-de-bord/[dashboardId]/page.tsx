@@ -16,6 +16,7 @@ import { INDICATOR_COLUMNS, UUID_RE, datasetVersions, loadSources, projectDatase
 import { getProject } from "@/lib/projects"
 import { loadShareLinks } from "@/lib/share-links"
 import { canEdit } from "@/lib/roles"
+import { parseStory } from "@/lib/dashboard-story"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Tableau de bord" }
@@ -39,7 +40,7 @@ async function DashboardContent({ params }: { params: Params }) {
   const supabase = await createClient()
   const { data: dashboard } = await supabase
     .from("dashboards")
-    .select("id, name, filters")
+    .select("id, name, filters, layout")
     .eq("id", dashboardId)
     .eq("project_id", projectId)
     .eq("organization_id", org.id)
@@ -106,6 +107,8 @@ async function DashboardContent({ params }: { params: Params }) {
         widgets={widgets}
         initialResults={results}
         filterOptions={filterOptions}
+        story={parseStory(dashboard.layout)}
+        currentVersionId={(settings.dataset_id && sources.get(settings.dataset_id)?.versionId) || null}
         editable={editable}
         indicators={indicators}
         datasets={projectSources.map((s) => ({ id: s.datasetId, name: s.datasetName, columns: s.columns }))}

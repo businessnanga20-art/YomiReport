@@ -86,6 +86,18 @@ CHART_TYPES = (
     "treemap",
     "heatmap",
     "waterfall",
+    "percent_bar",
+    "horizontal_stacked_bar",
+    "stacked_area",
+    "histogram",
+    "pareto",
+    "bubble",
+    "sunburst",
+    "bump",
+    "pyramid",
+    "horizontal_percent_bar",
+    "percent_area",
+    "stock",
 )
 COMPARISON_TYPES = ("previous_period", "same_period_last_year", "periods", "versions")
 DERIVED_TRANSFORMS = ("years_since", "days_since")
@@ -232,11 +244,17 @@ class Dimension(_Strict):
         default=None,
         description="Bornes de tranches croissantes, ex. [25, 35, 45] → « < 25 », « 25 – 34 »…",
     )
+    auto_bins: bool = Field(
+        default=False,
+        description="Tranches rondes choisies d'après les données (histogramme d'une colonne numérique).",
+    )
     transform: Literal["years_since", "days_since"] | None = None
     label: Annotated[str | None, Field(max_length=200)] = None
 
     @model_validator(mode="after")
     def _check(self) -> Dimension:
+        if self.auto_bins and (self.bucket or self.bins or self.transform):
+            raise ValueError("Les tranches automatiques ne se combinent pas avec un autre découpage.")
         if self.bucket and (self.bins or self.transform):
             raise ValueError("Une dimension temporelle ne peut pas avoir de tranches.")
         if self.bins is not None:
@@ -348,6 +366,18 @@ class AnalysisPlan(_Strict):
             "treemap",
             "heatmap",
             "waterfall",
+            "percent_bar",
+            "horizontal_stacked_bar",
+            "stacked_area",
+            "histogram",
+            "pareto",
+            "bubble",
+            "sunburst",
+            "bump",
+            "pyramid",
+            "horizontal_percent_bar",
+            "percent_area",
+            "stock",
         ]
         | None
     ) = None

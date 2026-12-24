@@ -317,11 +317,14 @@ export type Proposal = {
   unit: string | null
   direction: Direction
   plan: Record<string, unknown>
+  /** Rang dans la sélection par défaut d'un tableau de bord. */
+  featured?: number
 }
 
 export async function proposeFor(source: DatasetSourceInfo, domain: string | null): Promise<Proposal[]> {
   const res = await engineFetch<{ indicators: Proposal[] }>("/indicators/propose", {
     organization_id: source.organizationId,
+    storage_path: source.storagePath,
     columns: source.columns.slice(0, 500).map((c) => ({
       name: c.name,
       role: c.semantic_role,
@@ -344,7 +347,8 @@ export async function insertProposals(
   const source = (await loadSources(ctx.org.id, [datasetId], projectId)).get(datasetId)
   if (!source) throw new Error("Ce jeu de données n'est pas disponible (supprimé ou pas encore importé).")
   const proposals = await proposeFor(source, source.domain ?? ctx.project.domain)
-  const wanted = proposals.filter((p) => keys.includes(p.key))
+  // Ordre du demandeur (évolution, part, classement…), pas celui de la bibliothèque.
+  const wanted = proposals.filter((p) => keys.includes(p.key)).sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key))
   if (!wanted.length) throw new Error("Ces indicateurs ne sont plus proposés pour ce jeu de données.")
   const { data: existing } = await ctx.supabase
     .from("indicators")

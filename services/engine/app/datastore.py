@@ -48,18 +48,13 @@ def frame_to_table(df: pd.DataFrame) -> pa.Table:
     for name in df.columns:
         s = df[name]
         key = str(name)
+        # ``from_pandas`` : les vides (pd.NA, NaN) deviennent des valeurs nulles Arrow.
         if pd.api.types.is_bool_dtype(s.dtype):
-            arrays[key] = pa.array(s.astype("boolean").tolist(), type=pa.bool_())
+            arrays[key] = pa.array(s.astype("boolean"), type=pa.bool_(), from_pandas=True)
         elif pd.api.types.is_integer_dtype(s.dtype):
-            arrays[key] = pa.array(s.astype("Int64").tolist(), type=pa.int64())
+            arrays[key] = pa.array(s.astype("Int64"), type=pa.int64(), from_pandas=True)
         elif pd.api.types.is_float_dtype(s.dtype):
-            arrays[key] = pa.array(
-                [
-                    None if v is None or (isinstance(v, float) and math.isnan(v)) else float(v)
-                    for v in s.astype("Float64").tolist()
-                ],
-                type=pa.float64(),
-            )
+            arrays[key] = pa.array(s.astype("Float64"), type=pa.float64(), from_pandas=True)
         elif pd.api.types.is_datetime64_any_dtype(s.dtype):
             arrays[key] = pa.array(
                 pd.to_datetime(s).dt.tz_localize(None) if getattr(s.dt, "tz", None) else s,

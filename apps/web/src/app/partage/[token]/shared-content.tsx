@@ -8,6 +8,7 @@ import { StoryView } from "@/components/stories/story-view"
 import { buttonVariants } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { cleanFilterState, computeWidgets, loadFilterOptions, parseSettings, sortWidgets, toWidgetRecord } from "@/lib/dashboards"
+import { parseStory } from "@/lib/dashboard-story"
 import { loadSources, projectDatasets } from "@/lib/indicators"
 import type { ShareLink } from "@/lib/share"
 import { computeStory, toStory } from "@/lib/stories"
@@ -32,7 +33,7 @@ export async function SharedDashboard({ link, organizationName, searchParams }: 
   const admin = createAdminClient()
   const { data: dashboard } = await admin
     .from("dashboards")
-    .select("id, name, filters, project_id")
+    .select("id, name, filters, layout, project_id")
     .eq("id", link.target_id)
     .eq("organization_id", link.organization_id)
     .maybeSingle()
@@ -57,7 +58,7 @@ export async function SharedDashboard({ link, organizationName, searchParams }: 
           {dashboard.name}
         </h1>
       </div>
-      <SharedDashboardView widgets={widgets} results={results} filterOptions={filterOptions} filters={filters} />
+      <SharedDashboardView widgets={widgets} results={results} filterOptions={filterOptions} filters={filters} story={parseStory(dashboard.layout)} />
     </section>
   )
 }

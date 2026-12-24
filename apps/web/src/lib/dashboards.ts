@@ -2,6 +2,7 @@ import "server-only"
 
 import { z } from "zod"
 
+import { ALL_CHART_TYPES } from "@/components/analysis/chart-catalog"
 import type { AnalysisResult, ChartType, WidgetConfig, WidgetPosition } from "@/components/analysis/types"
 import type { FilterOptions, FilterState, WidgetOutcome, WidgetRecord } from "@/components/dashboards/types"
 import { type ColumnMeta, isCategoryColumn, isDateColumn, isScalarPlan } from "@/components/indicators/plan-builder"
@@ -19,7 +20,7 @@ import { createClient } from "@/lib/supabase/server"
 
 export type DashboardSettings = { dataset_id?: string | null; date_column?: string | null; filter_columns?: string[] }
 
-export const CHART_TYPES: ChartType[] = ["kpi", "bar", "horizontal_bar", "stacked_bar", "line", "area", "pie", "donut", "table", "pivot", "gauge", "map", "boxplot", "scatter", "combo", "radar", "funnel", "treemap", "heatmap", "waterfall"]
+export const CHART_TYPES: ChartType[] = ALL_CHART_TYPES
 
 export function parseSettings(json: unknown): DashboardSettings {
   const s = (json ?? {}) as Record<string, unknown>
@@ -145,7 +146,8 @@ export async function computeWidgets(
       const names = new Set(source.columns.map((c) => c.name))
       const filters = g.filters.filter((f) => names.has(f.column))
       const period = g.period && names.has(g.period.column) ? g.period : null
-      const plan = w.config.plan
+      // « Automatique » : le moteur choisit le graphique au vu du résultat filtré.
+      const plan = w.type === "auto" ? { ...w.config.plan, chart: null } : w.config.plan
       const base = { organization_id: source.organizationId, storage_path: source.storagePath }
       if (w.type === "kpi" && isScalarPlan(plan) && !plan.comparison) {
         const ownPeriod = (plan.period as Record<string, unknown> | undefined) ?? period

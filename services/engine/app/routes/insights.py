@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.alerts import AlertRule, evaluate_alert
 from app.analysis.plan import PlanError
 from app.insights import discover
+from app.insights.brief import build_brief
 from app.io import FileReadError, read_table
 from app.routes.indicators import _local
 from app.sheets import SheetError, fetch_sheet
@@ -41,6 +42,63 @@ def insights(body: DiscoverIn) -> dict[str, Any]:
     (path,) = _local(body.organization_id, body.storage_path)
     assert path is not None
     return discover(path, [c.model_dump() for c in body.columns], today=body.today)
+
+
+class BriefColumnIn(ColumnIn):
+    distinct: int | None = None
+
+
+class AnomalyIn(_In):
+    code: str | None = Field(default=None, max_length=20)
+    family: str = Field(max_length=40)
+    severity: str | None = Field(default=None, max_length=40)
+    status: str = Field(default="ouverte", max_length=40)
+    affected_rows: int = 0
+    column_names: list[str] = Field(default_factory=list, max_length=500)
+
+
+class VersionStateIn(_In):
+    score: float | None = None
+    row_count: int | None = None
+    anomalies: list[AnomalyIn] = Field(default_factory=list, max_length=2000)
+
+
+class StepIn(_In):
+    operation: str = Field(max_length=80)
+    params: dict[str, Any] = Field(default_factory=dict)
+    rows_affected: int | None = None
+
+
+class BriefIn(_In):
+    organization_id: str
+    storage_path: str
+    organization_name: str = Field(max_length=200)
+    project: dict[str, str | None] = Field(default_factory=dict)
+    dataset: dict[str, str | int | None]
+    columns: list[BriefColumnIn] = Field(max_length=500)
+    first: VersionStateIn | None = None
+    current: VersionStateIn | None = None
+    steps: list[StepIn] = Field(default_factory=list, max_length=500)
+    currency: str | None = Field(default=None, max_length=10)
+    today: dt.date | None = None
+
+
+@router.post("/insights/brief")
+def brief(body: BriefIn) -> dict[str, Any]:
+    """Présentation pour la direction : contexte, données, problèmes, solutions, messages clés."""
+    (path,) = _local(body.organization_id, body.storage_path)
+    return build_brief(
+        path,
+        organization=body.organization_name,
+        project=body.project,
+        dataset=body.dataset,
+        columns=[c.model_dump() for c in body.columns],
+        first=body.first.model_dump() if body.first else None,
+        current=body.current.model_dump() if body.current else None,
+        steps=[s.model_dump() for s in body.steps],
+        currency=body.currency,
+        today=body.today,
+    )
 
 
 class AlertPreviewIn(_In):

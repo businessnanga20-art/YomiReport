@@ -9,7 +9,7 @@ import { deleteStoryAction, previewChapterAction, saveStoryAction } from "@/app/
 import type { WidgetOutcome } from "@/components/dashboards/types"
 import { Field, FormAlert } from "@/components/forms/field"
 import type { DatasetOption } from "@/components/indicators/indicator-editor"
-import { CHART_OPTIONS, type IndicatorSpec, emptySpec } from "@/components/indicators/plan-builder"
+import { type IndicatorSpec, emptySpec } from "@/components/indicators/plan-builder"
 import { SpecFields } from "@/components/indicators/spec-fields"
 import { ShareDialog, type ShareLinkView } from "@/components/share/share-dialog"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
+import { chartGroups } from "@/components/analysis/chart-catalog"
 import type { ChartType } from "@/components/analysis/types"
 import { StoryView } from "./story-view"
 import { type Chapter, MAX_CHAPTERS, type Story, TOKENS } from "./types"
@@ -219,10 +220,15 @@ function ChapterEditor({
         {chapter.widget && (
           <Field id={`${id}-c`} label="Affichage">
             <NativeSelect id={`${id}-c`} className="[&_select]:h-9" value={chapter.widget.type} onChange={(e) => onChange({ widget: { ...chapter.widget!, type: e.target.value as ChartType } })}>
-              {CHART_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
+              <option value="auto">Automatique</option>
+              {chartGroups().map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </NativeSelect>
           </Field>

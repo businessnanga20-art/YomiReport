@@ -75,6 +75,7 @@ CATALOG = {
     "classify_sentiment",
     "extract_known",
     "classify_keywords",
+    "drop_missing_rows",
 }
 
 
@@ -290,6 +291,7 @@ def test_every_operation_generates_python_and_r_code():
         "classify_sentiment": {"column": "a"},
         "extract_known": {"column": "a", "kind": "phone", "into": "b"},
         "classify_keywords": {"column": "a", "rules": ["Livraison : retard, colis"]},
+        "drop_missing_rows": {"columns": ["a"]},
     }
     assert set(examples) == set(OPERATIONS)
     steps = [{"op": op, "params": params} for op, params in examples.items()]

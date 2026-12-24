@@ -18,7 +18,7 @@
     padding-bottom: 4mm;
   }
   @bottom-left {
-    content: "Généré avec YomiReport";
+    content: "Réalisé avec YomiReport";
     font-size: 7.5pt;
     color: #8C96AA;
   }
@@ -117,22 +117,22 @@ p { margin: 0 0 2.5mm; }
 
 section.chapter { break-before: page; }
 section.chapter:first-of-type { break-before: auto; }
+section.chapter.flow { break-before: auto; margin-top: 10mm; }
 
 /* ------------------------------------------------------------------ résumé */
-.summary-box {
-  background: var(--brand-light); border-left: 3px solid var(--brand); border-radius: 0 3mm 3mm 0;
-  padding: 5mm 6mm; font-size: 10.5pt; line-height: 1.6; margin-bottom: 5mm;
-}
-.columns-2 { display: table; width: 100%; border-spacing: 0; table-layout: fixed; }
-.columns-2 > div { display: table-cell; width: 50%; vertical-align: top; }
-.columns-2 > div + div { border-left: 5mm solid transparent; }
-.points { border: 1px solid #E3E7EF; border-radius: 3mm; padding: 4mm 5mm; }
-.points h4 { font-size: 9.5pt; margin-bottom: 2mm; }
-.points ul { margin: 0; padding-left: 4.5mm; }
-.points li { margin-bottom: 1.6mm; }
-.points.good h4 { color: #059669; }
-.points.warn h4 { color: #D97706; }
-.source-note { margin-top: 3mm; font-size: 8pt; color: #8C96AA; }
+.lead { font-size: 12.5pt; line-height: 1.55; margin: 0 0 6mm; }
+.takeaways { margin: 0; padding-left: 6mm; }
+.takeaways li { margin-bottom: 2.6mm; padding-left: 1.5mm; font-size: 10.2pt; }
+.takeaways li::marker { color: #5B6475; font-weight: 600; }
+.facts { width: 100%; border-collapse: collapse; margin: 6mm 0 2mm; border-top: 1px solid #E3E7EF; border-bottom: 1px solid #E3E7EF; }
+.facts td { padding: 4mm 3mm 4mm 0; vertical-align: top; }
+.facts .n { font-size: 17pt; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.story-points { font-size: 0; margin-top: 1mm; }
+.story-point { display: inline-block; vertical-align: top; width: 47.5%; margin: 0 5% 5mm 0; font-size: 9.6pt; break-inside: avoid; }
+.story-point:nth-child(2n) { margin-right: 0; }
+.story-point h4 { font-size: 10pt; margin-bottom: 1mm; }
+.story-point p { margin: 0; color: #3C4454; }
+.reliability { border-top: 1px solid #E3E7EF; padding-top: 4mm; margin-top: 3mm; }
 
 /* ------------------------------------------------------------------ indicateurs */
 .kpis { font-size: 0; }
@@ -156,6 +156,7 @@ section.chapter:first-of-type { break-before: auto; }
 
 /* ------------------------------------------------------------------ analyses */
 .analysis { break-inside: auto; margin-bottom: 8mm; }
+.keep { break-inside: avoid; }
 .analysis-head { break-after: avoid; }
 .analysis .big { font-size: 22pt; font-weight: 700; color: var(--brand); margin: 2mm 0 3mm; font-variant-numeric: tabular-nums; }
 .chart { margin: 3mm 0 4mm; break-inside: avoid; text-align: center; }

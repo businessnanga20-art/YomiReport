@@ -7,6 +7,8 @@ import { LayoutDashboardIcon } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 import { DashboardGrid } from "./dashboard-grid"
 import { GlobalFilters } from "./global-filters"
+import { ResultsHeading, StoryBody } from "./story-panel"
+import type { DashboardStory } from "@/lib/dashboard-story"
 import type { FilterOptions, FilterState, WidgetOutcome, WidgetRecord } from "./types"
 
 /** Paramètres d'adresse des filtres d'un tableau de bord partagé. */
@@ -28,11 +30,13 @@ export function SharedDashboardView({
   results,
   filterOptions,
   filters,
+  story,
 }: {
   widgets: WidgetRecord[]
   results: Record<string, WidgetOutcome>
   filterOptions: FilterOptions
   filters: FilterState
+  story: DashboardStory | null
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -40,6 +44,12 @@ export function SharedDashboardView({
 
   return (
     <div className="space-y-4">
+      {story?.visible && (
+        <>
+          <StoryBody story={story} />
+          <ResultsHeading />
+        </>
+      )}
       <GlobalFilters
         options={filterOptions}
         value={filters}

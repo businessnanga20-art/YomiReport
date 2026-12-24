@@ -56,6 +56,9 @@ def _mask_examples(anomalies: list[Anomaly], sensitive: dict[str, str | None]) -
         a.details["examples_masked"] = True
 
 
+FLAG_COLUMN = "a_verifier"
+
+
 def run_audit(
     df: pd.DataFrame,
     roles: dict[str, str] | None = None,
@@ -75,7 +78,10 @@ def run_audit(
             progress(int(max(0, min(100, pct))), label)
 
     report(1, "Préparation des données…")
-    t = AuditTable(df, {}, context)
+    # Colonne de marquage ajoutée par YomiReport : presque vide par nature, ce n'est pas un défaut.
+    own = [c for c in df.columns if str(c) == FLAG_COLUMN]
+    n_columns = df.shape[1]
+    t = AuditTable(df.drop(columns=own) if n_columns > len(own) else df, {}, context)
     report(5, "Profilage des colonnes…")
     for c in t.columns:
         _ = c.detected_type
@@ -118,9 +124,9 @@ def run_audit(
         score=score,
         sampled=sampled,
         sampling_note=note,
-        roles=final_roles,
+        roles={**final_roles, **{str(c): "autre" for c in own if str(c) not in final_roles}},
         row_count=t.n,
-        column_count=len(t.columns),
+        column_count=n_columns,
         duration_ms=int((perf_counter() - started) * 1000),
         failed_checks=failed,
     )

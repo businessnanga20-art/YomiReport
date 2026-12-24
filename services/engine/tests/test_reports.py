@@ -169,7 +169,7 @@ def test_chart_for_comparison_result(path):
         today=dt.date(2026, 11, 5),
     )
     svg = chart_for_result(r, brand="#4338CA")
-    assert "Période analysée (B)" in svg
+    assert "Période analysée" in svg
     _parse(svg)
 
 
@@ -203,11 +203,14 @@ def test_html_report_sections(path):
         "Rapport mensuel des ventes",
         "Boutique Kaloum",
         "Sommaire",
-        "Résumé exécutif",
+        "L'essentiel",
+        "Le contexte et les données",
+        "Ce qui n'allait pas, ce qui a été fait",
+        "Des lignes en double",
         "Indicateurs clés",
         "Analyses détaillées",
         "Comparaison avec la période précédente",
-        "Qualité des données",
+        "Contrôle des données",
         "Dictionnaire des données",
         "Méthodologie",
         "Les clients fidèles portent l'activité.",
@@ -273,7 +276,7 @@ def test_saved_commentary_is_used(path):
     assert doc.commentary.summary == "Mois record."
     assert doc.commentary.strengths == ["Ventes en hausse", "Bon recouvrement"]
     html = render_html(doc)
-    assert "Mois record." in html and "Commentaire rédigé par l" in html
+    assert "Mois record." in html and "rédigé par l&#39;équipe" in html
 
 
 # --------------------------------------------------------------------------- commentaires

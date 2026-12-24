@@ -17,7 +17,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.analysis.columns import schema_columns
-from app.analysis.executor import AGG_LABELS, fmt_number, run_plan
+from app.analysis.executor import fmt_number, run_plan
 from app.analysis.periods import MONTHS_SHORT_FR
 from app.analysis.plan import Period, PlanError, parse_plan
 from app.audit.models import FAMILY_LABELS
@@ -294,11 +294,12 @@ class ReportDocument:
     warnings: list[str] = field(default_factory=list)
     colors: list[str] = field(default_factory=list)
     footer: str | None = None
+    brief: dict[str, Any] | None = None
 
     @property
     def footer_css(self) -> str:
         """Pied de page comme chaîne CSS : tout caractère spécial devient un code, rien ne s'échappe."""
-        text = self.footer or "Généré avec YomiReport"
+        text = self.footer or "Réalisé avec YomiReport"
         return '"' + "".join(c if c.isascii() and (c.isalnum() or c == " ") else f"\\{ord(c):x} " for c in text) + '"'
 
     @property
@@ -339,6 +340,9 @@ class ReportInputs:
     dataset_names: dict[str, str] = field(default_factory=dict)
     today: dt.date | None = None
     now: dt.datetime | None = None
+    project: dict[str, Any] | None = None
+    first_state: dict[str, Any] | None = None  # audit de la version importée : {score, row_count, anomalies}
+    story: dict[str, Any] | None = None  # présentation relue du tableau de bord choisi
     include_quality: bool = True
     include_dictionary: bool = True
 
@@ -420,7 +424,7 @@ def _section_from_result(
 ) -> Section:
     cols = result.get("columns") or []
     rows = result.get("rows") or []
-    chart = chart or result.get("chart")
+    chart = (None if chart == "auto" else chart) or result.get("chart")
     # Libellés de groupes issus de colonnes personnelles : masqués dans le rapport aussi.
     masked_rows = _mask_rows(cols, rows, sensitive)
     masked = masked_rows is not rows
@@ -659,7 +663,10 @@ def build_document(inputs: ReportInputs, progress: Callable[[int, str], None] | 
                 sections.append(Section(id=ident, title=title, error="Le jeu de données de cette analyse n'est plus disponible.", note=item.get("note")))
                 continue
             try:
-                plan = _with_period(item.get("plan"), period, schema_columns(path))
+                raw = item.get("plan")
+                if item.get("chart") == "auto" and isinstance(raw, dict):
+                    raw = {k: v for k, v in raw.items() if k != "chart"}
+                plan = _with_period(raw, period, schema_columns(path))
                 result = run_plan(plan, path, today=today)
             except PlanError as exc:
                 sections.append(Section(id=ident, title=title, error=str(exc), note=item.get("note")))
@@ -720,11 +727,45 @@ def build_document(inputs: ReportInputs, progress: Callable[[int, str], None] | 
         colors=colors,
         footer=(org.get("brand_footer") or "").strip() or None,
     )
+    doc.brief = _brief(inputs, today)
     from app.reports.commentary import auto_commentary, commentary_from_config
 
     doc.commentary = commentary_from_config(inputs.commentary) or auto_commentary(doc)
     doc.methodology = methodology(doc)
     return doc
+
+
+def _brief(inputs: ReportInputs, today: dt.date | None) -> dict[str, Any] | None:
+    """Contexte, données, problèmes et solutions, dans l'ordre où un dirigeant les attend."""
+    if inputs.kind == "audit" or not inputs.path or not inputs.dataset:
+        return None
+    from app.insights.brief import build_brief
+
+    current = None
+    if inputs.audit:
+        score = inputs.audit.get("quality_score")
+        current = {"score": float(score) if score is not None else None, "row_count": inputs.dataset.get("row_count"), "anomalies": inputs.anomalies}
+    brief = build_brief(
+        inputs.path,
+        organization=str(inputs.organization.get("name") or "L'organisation"),
+        project=inputs.project,
+        dataset=inputs.dataset,
+        columns=[{**c, "distinct": (c.get("profile") or {}).get("distinct_count")} for c in inputs.columns],
+        first=inputs.first_state or current,
+        current=current,
+        steps=inputs.steps,
+        currency=inputs.organization.get("default_currency"),
+        today=today,
+        with_quality=inputs.include_quality,
+        # Les messages portent sur tout le fichier : hors sujet si le rapport vise une période.
+        with_messages=not inputs.period,
+    )
+    if inputs.story:
+        kept = ("context", "data", "facts", "problems_intro", "problems", "solutions_intro", "solutions", "limits")
+        brief |= {k: inputs.story[k] for k in kept if k in inputs.story and (inputs.include_quality or k in ("context", "data", "facts"))}
+        if not inputs.period and inputs.story.get("messages"):
+            brief["messages"] = inputs.story["messages"]
+    return brief
 
 
 def methodology(doc: ReportDocument) -> list[str]:
@@ -738,12 +779,11 @@ def methodology(doc: ReportDocument) -> list[str]:
     if doc.period_label:
         lines.append(f"Période analysée : {doc.period_label}.")
     if doc.comparisons:
-        lines.append("Les comparaisons rapprochent chaque indicateur de la période précédente de même durée (A) et de la période analysée (B).")
+        lines.append("Chaque évolution compare la période analysée à la période précédente de même durée.")
     lines.append(
-        "Les calculs sont réalisés par le moteur YomiReport à partir de plans d'analyse structurés "
-        "(mesures, filtres, regroupements, périodes) : aucun calcul n'est fait à la main."
+        "Les calculs portent sur la totalité des lignes retenues, sans échantillonnage. Les filtres et regroupements "
+        "utilisés sont indiqués sous chaque analyse, ce qui permet de refaire le calcul."
     )
-    lines.append("Agrégations utilisées : " + ", ".join(sorted({AGG_LABELS[a].lower() for a in ("count", "sum", "mean", "share")})) + ", selon les indicateurs.")
     if doc.quality:
         lines.append(
             "Le score de qualité (sur 100) combine six dimensions : complétude, validité, unicité, cohérence, "
@@ -751,8 +791,9 @@ def methodology(doc: ReportDocument) -> list[str]:
         )
     if doc.sensitive_columns:
         lines.append("Les données personnelles (noms, téléphones, e-mails…) ne figurent pas dans ce rapport : elles sont masquées.")
-    lines.append(
-        "Les commentaires sont rédigés à partir des seuls résultats agrégés"
-        + (" et relus par l'équipe avant diffusion." if doc.commentary.source != "automatique" else ".")
-    )
+    source = {
+        "ia": "Le résumé a été préparé avec l'aide d'une IA, à partir des seuls totaux et moyennes.",
+        "utilisateur": "Le résumé a été rédigé par l'équipe.",
+    }.get(doc.commentary.source, "Les textes ont été préparés automatiquement par YomiReport à partir des chiffres de ce rapport.")
+    lines.append(source)
     return lines

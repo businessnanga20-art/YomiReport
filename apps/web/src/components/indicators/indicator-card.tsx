@@ -102,7 +102,7 @@ export function IndicatorCard({ indicator, computed, actions }: { indicator: Ind
         </p>
       ) : table ? (
         <div className="mt-3">
-          <AnalysisChart result={computed.result!} chart={indicator.chart === "kpi" ? "bar" : indicator.chart} height={200} format={indicator.format} unit={indicator.unit} />
+          <AnalysisChart result={computed.result!} chart={indicator.chart} height={200} format={indicator.format} unit={indicator.unit} />
         </div>
       ) : (
         <div className="mt-3 space-y-1.5">

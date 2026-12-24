@@ -129,7 +129,11 @@ def apply_step(df: pd.DataFrame, step: dict[str, Any]) -> StepResult:
     elif operation.kind == "reshape" or len(output) != len(source):
         rows_affected, cells_changed = len(output), int(output.size)
     else:
-        rows_affected, cells_changed, affected = _update_stats(source, output)
+        # Nombres lus comme du texte : la conversion à la volée ne compte pas.
+        base = source
+        if operation.name in ("impute", "cap_values"):
+            base = k._with_numbers(source, params.column)
+        rows_affected, cells_changed, affected = _update_stats(base, output)
 
     result_df = output.reset_index(drop=True)
     warnings: list[str] = []

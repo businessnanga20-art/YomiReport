@@ -150,6 +150,7 @@ yr_date <- function(x, formats = NULL, jour_en_premier = TRUE) {
     else
       c("%m/%d/%Y", "%m-%d-%Y", "%m.%d.%Y", "%m/%d/%Y %H:%M", "%m/%d/%Y %H:%M:%S", "%m/%d/%y", "%m-%d-%y", "%m %d %Y", "%m %d %y"))
   }
+  formats <- str_replace_all(unlist(formats), "%[bB]", "%m")
   texte <- str_trim(as.character(x))
   candidats <- list(texte, yr_mois_fr(texte))
   res <- as.POSIXct(rep(NA_real_, length(x)), origin = "1970-01-01", tz = "UTC")

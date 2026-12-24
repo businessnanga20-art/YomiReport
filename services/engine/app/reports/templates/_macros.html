@@ -54,26 +54,15 @@
 {% endmacro %}
 
 {% macro commentary(doc) %}
-<div class="summary-box">{{ doc.commentary.summary or "Synthèse non renseignée." }}</div>
-<div class="columns-2">
-  <div class="points good">
-    <h4>Points forts</h4>
-    {% if doc.commentary.strengths %}
-    <ul>{% for s in doc.commentary.strengths %}<li>{{ s }}</li>{% endfor %}</ul>
-    {% else %}<p class="empty">Aucun point fort particulier relevé.</p>{% endif %}
-  </div>
-  <div class="points warn">
-    <h4>Points d'attention</h4>
-    {% if doc.commentary.attention %}
-    <ul>{% for s in doc.commentary.attention %}<li>{{ s }}</li>{% endfor %}</ul>
-    {% else %}<p class="empty">Aucun point d'attention relevé.</p>{% endif %}
-  </div>
-</div>
-<p class="source-note">
-  {% if doc.commentary.source == "ia" %}Commentaire rédigé avec l'aide de l'IA à partir des résultats agrégés, puis relu.
-  {% elif doc.commentary.source == "utilisateur" %}Commentaire rédigé par l'équipe.
-  {% else %}Synthèse générée automatiquement à partir des résultats.{% endif %}
-</p>
+<div class="lead">{{ doc.commentary.summary or "Le résumé n'a pas été renseigné." }}</div>
+{% if doc.commentary.strengths %}
+<h3>À retenir</h3>
+<ol class="takeaways">{% for s in doc.commentary.strengths %}<li>{{ s }}</li>{% endfor %}</ol>
+{% endif %}
+{% if doc.commentary.attention %}
+<h3>À surveiller</h3>
+<ul class="takeaways">{% for s in doc.commentary.attention %}<li>{{ s }}</li>{% endfor %}</ul>
+{% endif %}
 {% endmacro %}
 
 {% macro kpi_cards(kpis) %}
@@ -87,7 +76,7 @@
     {% else %}
       <div class="value">{{ k.value_text }}</div>
       <div class="meta">
-        {% if k.pct_text %}<span class="{{ 'trend-up' if k.pct > 0 else ('trend-down' if k.pct < 0 else '') }}">{{ k.pct_text }}</span> vs période précédente{% if k.previous_text %} ({{ k.previous_text }}){% endif %}<br>{% endif %}
+        {% if k.pct_text %}<span class="{{ 'trend-up' if k.pct > 0 else ('trend-down' if k.pct < 0 else '') }}">{{ k.pct_text }}</span> sur la période précédente{% if k.previous_text %} ({{ k.previous_text }}){% endif %}<br>{% endif %}
         {% if k.target_text %}Cible : {{ k.target_text }} {% endif %}
         {% if k.status %}<span class="status status-{{ k.status }}">{{ {"vert": "Objectif atteint", "orange": "À surveiller", "rouge": "En retard"}[k.status] }}</span>{% endif %}
       </div>
@@ -113,6 +102,7 @@
 
 {% macro analysis(s) %}
 <div class="analysis" id="{{ s.id }}">
+  <div class="keep">
   <div class="analysis-head">
     <h3>{{ s.title }}</h3>
     {% if s.source %}<p class="small muted">Source : {{ s.source }}</p>{% endif %}
@@ -123,7 +113,11 @@
     {% if s.summary %}<p>{{ s.summary }}</p>{% endif %}
     {% if s.kpi_text %}<div class="big">{{ s.kpi_text }}</div>{% endif %}
     {% if s.chart_svg %}<div class="chart">{{ s.chart_svg|svg }}</div>{% endif %}
-    {% if not s.kpi_text %}{{ data_table(s.headers, s.rows, s.total_rows) }}{% endif %}
+  {% endif %}
+  </div>
+  {% if not s.error %}
+    {# Le graphique suffit au-delà d'une dizaine de lignes : le détail complet est dans l'export Excel. #}
+    {% if not s.kpi_text and (not s.chart_svg or s.total_rows <= 10) %}{{ data_table(s.headers, s.rows, s.total_rows) }}{% endif %}
     {% if s.warnings %}<p class="small muted">{{ s.warnings|join(" ") }}</p>{% endif %}
   {% endif %}
   {% if s.note %}<div class="note">{{ s.note }}</div>{% endif %}
@@ -133,7 +127,7 @@
 
 {% macro comparisons(kpis) %}
 <table class="data">
-  <thead><tr><th>Indicateur</th><th class="num">Période précédente (A)</th><th class="num">Période analysée (B)</th><th class="num">Évolution</th></tr></thead>
+  <thead><tr><th>Indicateur</th><th class="num">Période précédente</th><th class="num">Période analysée</th><th class="num">Évolution</th></tr></thead>
   <tbody>
   {% for k in kpis %}
     <tr>
@@ -181,7 +175,7 @@
   {% endfor %}
   </tbody>
 </table>
-{% else %}<p class="empty">Aucune anomalie détectée : bravo.</p>{% endif %}
+{% else %}<p class="empty">Aucun défaut relevé.</p>{% endif %}
 {% endmacro %}
 
 {% macro corrections(q, limit=40) %}
@@ -221,4 +215,29 @@
   {% endfor %}
   </tbody>
 </table>
+{% endmacro %}
+
+{% macro points(items) %}
+<div class="story-points">
+{% for p in items %}<div class="story-point"><h4>{{ p.title }}</h4>{% if p.text %}<p>{{ p.text }}</p>{% endif %}</div>{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro story_context(b) %}
+{% if b.context %}<p class="lead">{{ b.context }}</p>{% endif %}
+{% if b.data %}<h3>Les données étudiées</h3><p>{{ b.data }}</p>{% endif %}
+{% if b.facts %}
+<table class="facts"><tr>{% for f in b.facts %}<td><div class="n">{{ f.value }}</div><div class="small muted">{{ f.label }}</div></td>{% endfor %}</tr></table>
+{% endif %}
+{% endmacro %}
+
+{% macro story_cleaning(b) %}
+{% if b.problems_intro %}<p>{{ b.problems_intro }}</p>{% endif %}
+{% if b.problems %}<h3>Ce qui n'allait pas</h3>{{ points(b.problems) }}{% endif %}
+{% if b.solutions or b.problems %}<h3>Ce qui a été fait</h3>
+{% if b.solutions_intro %}<p>{{ b.solutions_intro }}</p>{% endif %}
+{% if b.solutions %}{{ points(b.solutions) }}{% endif %}{% endif %}
+{% if b.score_after is not none and b.score_after is defined %}
+<p class="reliability"><strong>Fiabilité des données : {% if b.score_before is not none and (b.score_before|round|int) != (b.score_after|round|int) %}de {{ b.score_before|round|int }} à {% endif %}{{ b.score_after|round|int }} sur 100.</strong>{% if b.limits %} {{ b.limits }}{% endif %}</p>
+{% elif b.limits %}<p class="reliability">{{ b.limits }}</p>{% endif %}
 {% endmacro %}

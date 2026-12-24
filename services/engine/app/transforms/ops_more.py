@@ -261,6 +261,7 @@ register(
         to_r=lambda p: "\n".join(
             line
             for line in (
+                f"{r_col(p.column)} <- yr_nombre({r_col(p.column)})",
                 f"{r_col(p.column)} <- pmax({r_col(p.column)}, {p.min!r})"
                 if p.min is not None
                 else "",

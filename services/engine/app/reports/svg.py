@@ -9,6 +9,7 @@ français (1 250 000 · 12,5 %).
 from __future__ import annotations
 
 import math
+import re
 from html import escape
 from typing import Any
 
@@ -43,7 +44,9 @@ def _t(text: Any, limit: int = 28) -> str:
 
 
 def _num(value: float | None, kind: str) -> str:
-    return fmt_number(value, kind)
+    from app.reports.svg_more import short
+
+    return short(value, kind) or "—"
 
 
 def nice_ticks(lo: float, hi: float, count: int = 5) -> list[float]:
@@ -118,12 +121,12 @@ def bar_chart(
     ticks = nice_ticks(lo, hi)
     vmin, vmax = ticks[0], ticks[-1]
     legend, legend_h = _legend(series, colors, 8, 14, width - 16)
-    top = 12 + legend_h
+    top = 12 + legend_h + (8 if len(series) == 1 else 0)
     parts: list[str] = [legend]
 
     if horizontal:
         height = max(height, top + 26 + len(categories) * 22)
-        left, right, bottom = 130, 20, 24
+        left, right, bottom = 130, 56 if len(series) == 1 else 20, 24
         plot_w, plot_h = width - left - right, height - top - bottom
 
         def sx(v: float) -> float:
@@ -193,6 +196,9 @@ def bar_chart(
                 f'<rect x="{xx:.1f}" y="{min(y1, y2):.1f}" width="{max(1, bar_w - 1):.1f}" height="{max(0.5, abs(y2 - y1)):.1f}" rx="2" fill="{colors[k % len(colors)]}"/>'
             )
         cx = left + i * band + band / 2
+        if len(series) == 1 and len(categories) <= 14:
+            v = series[0][1][i]
+            parts.append(f'<text x="{cx:.1f}" y="{sy(max(0, v or 0)) - 5:.1f}" font-size="9" font-weight="600" fill="{TEXT}" text-anchor="middle">{_num(v, kind)}</text>')
         if rotate:
             parts.append(f'<text transform="translate({cx:.1f},{top + plot_h + 10}) rotate(-35)" font-size="9" fill="{TEXT}" text-anchor="end">{_t(cat, 16)}</text>')
         else:
@@ -311,7 +317,7 @@ def donut_chart(
         parts.append(f'<rect x="{lx}" y="{y - 9}" width="11" height="11" rx="2" fill="{colors[i % len(colors)]}"/>')
         parts.append(f'<text x="{lx + 18}" y="{y}" font-size="10.5" fill="{TEXT}">{_t(lbl, 34)}</text>')
         parts.append(
-            f'<text x="{width - 10}" y="{y}" font-size="10.5" fill="{MUTED}" text-anchor="end">{_num(v, kind)} · {fmt_number(v / total, "percent")}</text>'
+            f'<text x="{width - 10}" y="{y}" font-size="10.5" fill="{MUTED}" text-anchor="end">{fmt_number(round(v / total, 3), "percent") if kind == "percent" else _num(v, kind) + " · " + fmt_number(round(v / total, 3), "percent")}</text>'
         )
     return _svg(width, height, "".join(parts), title)
 
@@ -350,59 +356,119 @@ def _measure_kind(col: dict[str, Any]) -> str:
     return "percent" if col.get("type") == "percent" else "number"
 
 
-def chart_for_result(result: dict[str, Any], chart: str | None = None, brand: str | list[str] | None = None) -> str:
-    """SVG adapté à un résultat de ``run_plan`` ; chaîne vide si un tableau suffit."""
-    chart = chart or result.get("chart") or "table"
-    if chart in {"kpi", "table", "pivot", "gauge", "map", "boxplot", "scatter", "heatmap"}:
-        return ""
+MAX_SERIES = 7
+MISSING = "Non renseigné"
+
+
+def table_of(result: dict[str, Any]) -> dict[str, Any] | None:
+    """Résultat mis à plat pour un graphique : catégories, séries, cellules (partagé PDF / PowerPoint / Excel)."""
     cols = result.get("columns") or []
     rows = result.get("rows") or []
     dims = [c for c in cols if c.get("role") == "dimension"]
-    if not dims or not rows:
+    ab = [c for c in cols if c.get("compare") in ("a", "b")]
+    measures = ab or [c for c in cols if c.get("role") == "measure" and not c.get("compare")]
+    if dims and any(d.get("bucket") for d in dims) and len(rows) > 1:
+        time = next(d["key"] for d in dims if d.get("bucket"))
+        rows = [r for r in rows if r.get(time) != MISSING]
+    if not dims or not rows or not measures:
+        return None
+    m, d0 = measures[0], dims[0]["key"]
+    add = m.get("agg") not in {"mean", "median", "min", "max", "ratio", "q1", "q3", "share"}
+    if len(dims) == 1 or ab:
+        cats = [str(r.get(d0)) for r in rows]
+        names = ["Période de référence", "Période analysée"] if ab else [x["label"] for x in measures]
+        series = [(n, [_f(r.get(x["key"])) for r in rows]) for n, x in zip(names, measures, strict=False)]
+        cells: dict[tuple[str, str], float | None] = {}
+        groups: list[str] = []
+    else:
+        d1 = dims[1]["key"]
+        cells = {(str(r.get(d0)), str(r.get(d1))): _f(r.get(m["key"])) for r in rows}
+        cats = list(dict.fromkeys(c for c, _ in cells))
+        weight: dict[str, float] = {}
+        for (_, g), v in cells.items():
+            weight[g] = weight.get(g, 0) + abs(v or 0)
+        groups = sorted(weight, key=lambda g: -weight[g])
+        if add and not dims[0].get("bucket") and dims[0].get("type") != "range":
+            cats.sort(key=lambda c: -sum(cells.get((c, g)) or 0 for g in groups))
+        kept = groups if len(groups) <= MAX_SERIES + 1 else groups[:MAX_SERIES]
+        series = [(g, [cells.get((c, g)) for c in cats]) for g in kept]
+        if add and len(kept) < len(groups):
+            series.append(("Autres", [sum(cells.get((c, g)) or 0 for g in groups[MAX_SERIES:]) for c in cats]))
+    if dims[0].get("bucket") == "day" and len(cats) > 1 and len({c[-5:] for c in cats}) == 1 and re.fullmatch(r" \d{4}", cats[0][-5:]):
+        # « 12 janv. 2026 » → « 12 janv. » quand toute la série tient dans la même année.
+        year = cats[0][-5:]
+        cells = {(c.removesuffix(year), g): v for (c, g), v in cells.items()}
+        cats = [c.removesuffix(year) for c in cats]
+    return {"dims": dims, "measures": measures, "cats": cats, "series": series, "cells": cells, "groups": groups, "comparison": bool(ab), "additive": add}
+
+
+def chart_for_result(result: dict[str, Any], chart: str | None = None, brand: str | list[str] | None = None) -> str:
+    """SVG adapté à un résultat de ``run_plan`` ; chaîne vide si un tableau suffit."""
+    from app.reports import svg_more as more
+
+    if chart == "auto":
+        chart = None
+    chart = chart or result.get("chart") or "table"
+    t = table_of(result)
+    if t is None or chart in {"kpi", "table", "pivot", "gauge"}:
         return ""
     title = result.get("title")
-    if result.get("comparison"):
-        a = next((c for c in cols if c.get("compare") == "a"), None)
-        b = next((c for c in cols if c.get("compare") == "b"), None)
-        if not a or not b:
-            return ""
-        cats = [str(r.get(dims[0]["key"])) for r in rows][:20]
-        series = [
-            ("Période de référence (A)", [_f(r.get(a["key"])) for r in rows][:20]),
-            ("Période analysée (B)", [_f(r.get(b["key"])) for r in rows][:20]),
-        ]
-        return bar_chart(cats, series, kind=_measure_kind(b), brand=brand, title=title)
-    measures = [c for c in cols if c.get("role") == "measure"]
-    if not measures:
-        return ""
-    kind = _measure_kind(measures[0])
-    d0 = dims[0]["key"]
-    if len(dims) >= 2:
-        d1 = dims[1]["key"]
-        m = measures[0]["key"]
-        cats: list[str] = []
-        groups: list[str] = []
-        for r in rows:
-            c, g = str(r.get(d0)), str(r.get(d1))
-            if c not in cats:
-                cats.append(c)
-            if g not in groups:
-                groups.append(g)
-        cats, groups = cats[:20], groups[:8]
-        values = {(str(r.get(d0)), str(r.get(d1))): _f(r.get(m)) for r in rows}
-        series = [(g, [values.get((c, g)) for c in cats]) for g in groups]
-        if chart in {"line", "area"}:
-            return line_chart(cats, series, kind=kind, brand=brand, title=title)
-        return bar_chart(cats, series, kind=kind, stacked=True, brand=brand, title=title)
-    cats = [str(r.get(d0)) for r in rows]
-    series = [(m["label"], [_f(r.get(m["key"])) for r in rows]) for m in measures[:4]]
-    if chart in {"line", "area"}:
-        return line_chart(cats, series, kind=kind, area=chart == "area", brand=brand, title=title)
-    if chart in {"pie", "donut"}:
-        return donut_chart(cats, series[0][1], kind=kind, donut=chart == "donut", brand=brand, title=title)
-    if chart == "horizontal_bar" or (chart == "bar" and len(cats) > 12):
-        return bar_chart(cats[:25], [(n, v[:25]) for n, v in series], kind=kind, horizontal=True, brand=brand, title=title)
-    return bar_chart(cats, series, kind=kind, stacked=chart == "stacked_bar", brand=brand, title=title)
+    kind = _measure_kind(t["measures"][0])
+    cats, series = t["cats"], t["series"]
+    kw: dict[str, Any] = {"brand": brand, "title": title}
+    if t["comparison"]:
+        grey = [more.NEUTRAL, palette(brand)[0]]
+        return bar_chart(cats[:20], [(n, v[:20]) for n, v in series[:2]], kind=kind, horizontal=len(cats) > 8, brand=grey, title=title)
+    values = series[0][1]
+    positive = all((v or 0) >= 0 for _, vs in series for v in vs)
+    two = len(t["dims"]) >= 2
+    ms = t["measures"]
+    if two and chart in {"pareto", "histogram", "funnel", "waterfall", "pie", "donut", "treemap"}:
+        # Un seul niveau de détail sur papier : le total du premier regroupement.
+        values = [sum(v[i] or 0 for _, v in series) for i in range(len(cats))]
+    if chart == "boxplot" and len(series) >= 5:
+        return more.boxplot(cats, [[s[1][i] for s in series[:5]] for i in range(len(cats))], kind=kind, **kw)
+    if chart == "stock" and len(series) >= 4:
+        o, h, low, c = (s[1] for s in series[:4])
+        five = [[low[i], None if o[i] is None or c[i] is None else min(o[i], c[i]), c[i], None if o[i] is None or c[i] is None else max(o[i], c[i]), h[i]] for i in range(len(cats))]
+        return more.boxplot(cats, five, kind=kind, **kw)
+    if chart in {"scatter", "bubble"} and len(series) >= 2 and not two:
+        size = series[2][1] if chart == "bubble" and len(series) >= 3 else None
+        return more.scatter(cats, series[0][1], series[1][1], size, names=(ms[0]["label"], ms[1]["label"]), kinds=(kind, _measure_kind(ms[1])), **kw)
+    if chart == "combo" and len(series) >= 2 and not two:
+        return more.combo(cats[:24], (series[0][0], values[:24]), (series[1][0], series[1][1][:24]), kinds=(kind, _measure_kind(ms[1])), **kw)
+    if chart == "heatmap" and two:
+        return more.heatmap(cats, t["groups"], t["cells"], kind=kind, **kw)
+    if chart == "pyramid" and len(series) >= 2:
+        return more.pyramid(cats, series[0], series[1], kind=kind, **kw)
+    if chart == "radar" and len(cats) >= 3 and positive:
+        return more.radar(cats, series, **kw)
+    if chart == "waterfall" and len(cats) <= 20:
+        return more.waterfall(cats, values, kind=kind, **kw)
+    if chart in {"pie", "donut"} and positive:
+        return donut_chart(cats, values, kind=kind, donut=chart == "donut", **kw)
+    if positive and any(values):
+        if chart == "pareto":
+            return more.pareto(cats, values, kind=kind, **kw)
+        if chart == "histogram" and len(cats) <= 24:
+            return more.histogram(cats, values, kind=kind, **kw)
+        if chart == "funnel":
+            return more.funnel(cats, values, kind=kind, **kw)
+        if chart == "treemap":
+            return more.treemap(cats, values, kind=kind, **kw)
+        if chart in {"stacked_area", "percent_area"} and len(series) > 1 and len(cats) > 1:
+            return more.stacked_area(cats[:60], [(n, v[:60]) for n, v in series], kind=kind, percent=chart == "percent_area", **kw)
+    if chart in {"line", "area", "stacked_area", "percent_area", "bump"}:
+        return line_chart(cats, series[:8], kind=kind, area=chart == "area" or (len(series) == 1 and t["additive"]), **kw)
+    percent = "percent" in chart and positive and len(series) > 1
+    stacked = percent or "stacked" in chart or chart == "sunburst"
+    long = sum(len(c) for c in cats) / len(cats) > 14
+    horizontal = chart.startswith("horizontal") or chart in {"map", "sunburst"} or len(cats) > 12 or (long and len(cats) > 3)
+    limit = 25 if horizontal else 30
+    if percent:
+        totals = [sum(v[i] or 0 for _, v in series) or 1 for i in range(len(cats))]
+        series, kind = [(n, [None if x is None else x / totals[i] for i, x in enumerate(v)]) for n, v in series], "percent"
+    return bar_chart(cats[:limit], [(n, v[:limit]) for n, v in series], kind=kind, horizontal=horizontal, stacked=stacked, **kw)
 
 
 def _f(v: Any) -> float | None:

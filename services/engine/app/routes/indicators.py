@@ -13,6 +13,7 @@ from app.analysis import PlanError, column_values, date_bounds, plan_json_schema
 from app.analysis.plan import AnalysisPlan, Comparison, Filter, Period, parse_plan
 from app.datastore import ensure_local
 from app.indicators import IndicatorDefinition, compute_indicators, propose_indicators
+from app.indicators.propose import adapt_rhythm
 from app.supa import Supa, SupabaseError, assert_org_path
 
 router = APIRouter(tags=["indicateurs"])
@@ -50,11 +51,27 @@ class ProposeIn(_In):
     organization_id: str
     columns: list[ColumnIn] = Field(max_length=500)
     domain: str | None = None
+    storage_path: str | None = None
 
 
 @router.post("/indicators/propose")
 def propose(body: ProposeIn) -> dict[str, Any]:
     items = propose_indicators([c.model_dump() for c in body.columns], body.domain)
+    dimensions = [d for i in items for d in i["plan"].get("dimensions") or []]
+    dates = {d["column"] for d in dimensions if d.get("bucket")}
+    if body.storage_path and dates:
+        (path,) = _local(body.organization_id, body.storage_path)
+        assert path is not None
+        spans: dict[str, int] = {}
+        for column in dates:
+            try:
+                bounds = date_bounds(path, column)
+            except PlanError:
+                continue
+            if bounds.get("min") and bounds.get("max"):
+                lo, hi = (dt.date.fromisoformat(str(bounds[k])[:10]) for k in ("min", "max"))
+                spans[column] = (hi - lo).days + 1
+        items = adapt_rhythm(items, spans)
     return {"indicators": items}
 
 

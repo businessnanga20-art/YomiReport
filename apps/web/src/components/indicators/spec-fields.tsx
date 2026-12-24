@@ -4,6 +4,7 @@ import { Field } from "@/components/forms/field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { cn } from "@/lib/utils"
+import { chartGroups } from "@/components/analysis/chart-catalog"
 import {
   BUCKETS,
   CHART_OPTIONS,
@@ -15,6 +16,7 @@ import {
   NO_VALUE_OPS,
   PART_AGGS,
   RELATIVE_PERIODS,
+  extraColumns,
   isCategoryColumn,
   isDateColumn,
   isNumericColumn,
@@ -248,11 +250,11 @@ export function SpecFields({
             />
           </Field>
         )}
-        {(spec.chart === "scatter" || spec.chart === "combo") && (
-          <Field id={`${idPrefix}-column2`} label="Seconde colonne numérique">
-            <ColumnSelect id={`${idPrefix}-column2`} columns={numericOrAll.filter((c) => c.name !== spec.column)} value={spec.column2} onChange={(v) => set({ column2: v })} />
+        {(["column2", "column3", "column4"] as const).slice(0, extraColumns(spec.chart)).map((key, i) => (
+          <Field key={key} id={`${idPrefix}-${key}`} label={spec.chart === "stock" ? ["Plus haut", "Plus bas", "Clôture"][i] : i ? "Taille des bulles" : "Seconde colonne numérique"}>
+            <ColumnSelect id={`${idPrefix}-${key}`} columns={numericOrAll.filter((c) => c.name !== spec.column)} value={spec[key]} onChange={(v) => set({ [key]: v })} />
           </Field>
-        )}
+        ))}
       </div>
 
       <div className={cn("grid gap-4 sm:grid-cols-2", !dates.length && "opacity-60")}>
@@ -292,11 +294,15 @@ export function SpecFields({
             value={spec.chart ?? ""}
             onChange={(e) => set({ chart: (e.target.value || null) as IndicatorSpec["chart"] })}
           >
-            <option value="">Automatique</option>
-            {CHART_OPTIONS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
+            <option value="">Automatique (selon la question et les données)</option>
+            {chartGroups(CHART_OPTIONS).map((g) => (
+              <optgroup key={g.group} label={g.group}>
+                {g.options.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </NativeSelect>
         </Field>

@@ -26,7 +26,9 @@ const PARAM_LABELS: Record<string, string> = {
   fill: "Caractère de remplissage",
   flag_column: "Nom de la colonne indicatrice",
   formats: "Formats de date",
+  group_column: "Colonne des groupes",
   groups: "Groupes",
+  how: "Condition de suppression",
   header: "Première ligne = en-tête",
   id_column: "Colonne identifiant",
   id_columns: "Colonnes identifiantes",
@@ -76,7 +78,8 @@ const PARAM_LABELS: Record<string, string> = {
 
 const ENUM_LABELS: Record<string, Record<string, string>> = {
   mode: { lower: "minuscules", upper: "MAJUSCULES", title: "Majuscule À Chaque Mot", sentence: "Majuscule en début de texte" },
-  method: { mean: "Moyenne", median: "Médiane", mode: "Valeur la plus fréquente", constant: "Valeur fixe", ffill: "Valeur précédente" },
+  method: { mean: "Moyenne", median: "Médiane", mode: "Valeur la plus fréquente", constant: "Valeur fixe", ffill: "Valeur précédente", bfill: "Valeur suivante", interpolate: "Valeur intermédiaire (interpolation)", group_mean: "Moyenne du groupe", group_median: "Médiane du groupe" },
+  how: { any: "Au moins une valeur manque", all: "Toutes les valeurs manquent" },
   strategy: { most_recent: "La plus récente", most_complete: "La plus complète", first: "La première rencontrée" },
   on_invalid: { keep: "Laisser telles quelles", null: "Vider", flag: "Signaler dans une colonne" },
   aggfunc: { first: "Première valeur", sum: "Somme", mean: "Moyenne", count: "Nombre", min: "Minimum", max: "Maximum" },

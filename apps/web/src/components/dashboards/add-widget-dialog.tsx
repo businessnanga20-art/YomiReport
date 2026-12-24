@@ -5,11 +5,12 @@ import { Loader2Icon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { addWidgetAction } from "@/app/(app)/projets/[projectId]/tableaux-de-bord/actions"
+import { chartGroups } from "@/components/analysis/chart-catalog"
 import type { ChartType } from "@/components/analysis/types"
 import { Field, FormAlert } from "@/components/forms/field"
 import type { IndicatorFormat } from "@/components/indicators/format"
 import type { DatasetOption } from "@/components/indicators/indicator-editor"
-import { CHART_OPTIONS, type IndicatorSpec, emptySpec, specError } from "@/components/indicators/plan-builder"
+import { type IndicatorSpec, emptySpec, specError } from "@/components/indicators/plan-builder"
 import { SpecFields } from "@/components/indicators/spec-fields"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -130,10 +131,14 @@ export function AddWidgetDialog({
                 <Field id="w-chart" label="Affichage">
                   <NativeSelect id="w-chart" className="[&_select]:h-9" value={chart} onChange={(e) => setChart(e.target.value as ChartType | "")}>
                     <option value="">Automatique</option>
-                    {CHART_OPTIONS.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
+                    {chartGroups().map((g) => (
+                      <optgroup key={g.group} label={g.group}>
+                        {g.options.map((c) => (
+                          <option key={c.value} value={c.value}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </NativeSelect>
                 </Field>

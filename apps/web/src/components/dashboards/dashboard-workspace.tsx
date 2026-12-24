@@ -27,6 +27,8 @@ import { type SettingsValue, SettingsDialog } from "./settings-dialog"
 import { ShareDialog, type ShareLinkView } from "@/components/share/share-dialog"
 import { EMPTY_FILTERS, type FilterOptions, type FilterState, type WidgetOutcome, type WidgetRecord, packPositions } from "./types"
 import { VersionsDialog } from "./versions-dialog"
+import { StoryPanel } from "./story-panel"
+import type { DashboardStory } from "@/lib/dashboard-story"
 import type { WidgetPatch } from "./widget-card"
 
 export function DashboardWorkspace({
@@ -35,6 +37,8 @@ export function DashboardWorkspace({
   widgets: initialWidgets,
   initialResults,
   filterOptions,
+  story,
+  currentVersionId,
   editable,
   indicators,
   datasets,
@@ -47,6 +51,8 @@ export function DashboardWorkspace({
   widgets: WidgetRecord[]
   initialResults: Record<string, WidgetOutcome>
   filterOptions: FilterOptions
+  story: DashboardStory | null
+  currentVersionId: string | null
   editable: boolean
   indicators: IndicatorChoice[]
   datasets: DatasetOption[]
@@ -234,6 +240,10 @@ export function DashboardWorkspace({
           )}
         </div>
       </div>
+
+      {widgets.length > 0 && !editing && (
+        <StoryPanel key={JSON.stringify(story)} dashboardId={dashboard.id} story={story} currentVersionId={currentVersionId} editable={editable} />
+      )}
 
       <GlobalFilters options={filterOptions} value={filters} onChange={applyFilters} pending={computing} />
 

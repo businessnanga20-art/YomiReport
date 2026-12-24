@@ -126,7 +126,7 @@ function TransformSummary({ job, onDismiss }: { job: JobState; onDismiss: () => 
         <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-success" />
         <div className="min-w-0 flex-1 space-y-2">
           <p className="font-medium">
-            {applied.length} correction{applied.length > 1 ? "s" : ""} appliquée{applied.length > 1 ? "s" : ""} — nouvelle version créée
+            {applied.length} correction{applied.length > 1 ? "s" : ""} appliquée{applied.length > 1 ? "s" : ""}, nouvelle version créée
             {failed.length ? `, ${failed.length} étape${failed.length > 1 ? "s" : ""} non applicable${failed.length > 1 ? "s" : ""}` : ""}.
           </p>
           {applied.length > 0 && (
@@ -136,8 +136,8 @@ function TransformSummary({ job, onDismiss }: { job: JobState; onDismiss: () => 
                   <span className="text-success">✓</span>
                   <span className="min-w-0 flex-1">
                     {a.description}
-                    {typeof a.rows_affected === "number" && (
-                      <span className="tabular-nums"> · {formatNumber(a.rows_affected)} ligne{a.rows_affected > 1 ? "s" : ""}</span>
+                    {Boolean(a.rows_affected) && (
+                      <span className="tabular-nums"> · {formatNumber(a.rows_affected ?? 0)} ligne{(a.rows_affected ?? 0) > 1 ? "s" : ""}</span>
                     )}
                     {a.warnings?.length ? <span className="block text-xs text-severity-major">{a.warnings.join(" ")}</span> : null}
                   </span>

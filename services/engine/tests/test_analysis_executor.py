@@ -121,7 +121,7 @@ def test_group_by_category_sorted_with_missing_label(path):
     r = run(path, measures=[{"id": "n", "agg": "count"}], dimensions=[{"column": "Région"}])
     assert r["rows"][0] == {"d0": "Conakry", "n": 3}
     assert {"d0": "Non renseigné", "n": 1} in r["rows"]
-    assert r["chart"] == "bar"
+    assert r["chart"] == "donut"  # trois parts d'un tout
 
 
 def test_top_n_and_percent_of_total(path):

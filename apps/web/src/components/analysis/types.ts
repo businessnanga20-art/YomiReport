@@ -5,6 +5,8 @@
  */
 
 export type ChartType =
+  /** Laisse le moteur choisir selon la question et le résultat (`result.chart`). */
+  | "auto"
   | "kpi"
   | "bar"
   | "horizontal_bar"
@@ -25,6 +27,18 @@ export type ChartType =
   | "treemap"
   | "heatmap"
   | "waterfall"
+  | "percent_bar"
+  | "horizontal_stacked_bar"
+  | "horizontal_percent_bar"
+  | "stacked_area"
+  | "percent_area"
+  | "histogram"
+  | "pareto"
+  | "bubble"
+  | "sunburst"
+  | "bump"
+  | "pyramid"
+  | "stock"
 
 export type ResultColumn = {
   key: string

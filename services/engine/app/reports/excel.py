@@ -16,7 +16,8 @@ from xlsxwriter.worksheet import Worksheet
 
 from app.io.export import MAX_EXCEL_ROWS, _cell_value
 from app.reports.builder import SEVERITIES, SEVERITY_LABELS, ReportDocument, Section
-from app.reports.svg import palette
+from app.reports.svg import palette, table_of
+from app.reports.svg_more import office_format
 
 SUMMARY_SHEET = "Synthèse"
 DATA_SHEET = "Données propres"
@@ -25,15 +26,24 @@ QUALITY_SHEET = "Qualité"
 METHOD_SHEET = "Méthodologie"
 _INVALID = re.compile(r"[\[\]:*?/\\]")
 
-NATIVE_CHARTS = {
-    "bar": "column",
-    "stacked_bar": "column",
-    "horizontal_bar": "bar",
-    "line": "line",
-    "area": "area",
-    "pie": "pie",
-    "donut": "doughnut",
+NATIVE_CHARTS: dict[str, tuple[str, str | None]] = {
+    "bar": ("column", None),
+    "horizontal_bar": ("bar", None),
+    "stacked_bar": ("column", "stacked"),
+    "percent_bar": ("column", "percent_stacked"),
+    "horizontal_stacked_bar": ("bar", "stacked"),
+    "horizontal_percent_bar": ("bar", "percent_stacked"),
+    "line": ("line", None),
+    "area": ("area", None),
+    "stacked_area": ("area", "stacked"),
+    "percent_area": ("area", "percent_stacked"),
+    "pie": ("pie", None),
+    "donut": ("doughnut", None),
+    "radar": ("radar", "with_markers"),
+    "scatter": ("scatter", None),
 }
+# Modèles qu'Excel ne laisse pas construire depuis un fichier : le plus proche.
+NEAREST = {"funnel": "horizontal_bar", "treemap": "horizontal_bar", "map": "horizontal_bar", "sunburst": "horizontal_stacked_bar", "bump": "line", "bubble": "scatter"}
 
 
 def sheet_name(title: str, used: set[str]) -> str:
@@ -108,19 +118,37 @@ def _write_summary(wb: Workbook, ws: Worksheet, doc: ReportDocument, f: _Formats
         ws.write(row, 1, value, f.bold)
         row += 1
     row += 1
-    ws.write(row, 0, "Résumé exécutif", f.h2)
+    ws.write(row, 0, "L'essentiel", f.h2)
     row += 1
     ws.merge_range(row, 0, row, 4, doc.commentary.summary or "—", f.text)
     ws.set_row(row, max(30, 15 * (len(doc.commentary.summary) // 110 + 1)))
     row += 2
-    for title, lines in (("Points forts", doc.commentary.strengths), ("Points d'attention", doc.commentary.attention)):
+    for title, lines in (("À retenir", doc.commentary.strengths), ("À surveiller", doc.commentary.attention)):
         ws.write(row, 0, title, f.bold)
         row += 1
-        for line in lines or ["—"]:
+        for line in lines or ["Rien de particulier."]:
             ws.merge_range(row, 0, row, 4, f"• {line}", f.text)
             ws.set_row(row, max(15, 15 * (len(line) // 110 + 1)))
             row += 1
         row += 1
+    if doc.brief:
+        b = doc.brief
+        for title, intro, points in (
+            ("Le contexte", b["context"], []),
+            ("Les données", b["data"], []),
+            ("Ce qui n'allait pas", b["problems_intro"], b["problems"]),
+            ("Ce qui a été fait", b["solutions_intro"], b["solutions"]),
+        ):
+            if not intro and not points:
+                continue
+            ws.write(row, 0, title, f.h2)
+            row += 1
+            for line in [intro, *(f"{p['title']}. {p['text']}" for p in points)]:
+                if line:
+                    ws.merge_range(row, 0, row, 4, line, f.text)
+                    ws.set_row(row, max(15, 15 * (len(line) // 105 + 1)))
+                    row += 1
+            row += 1
     if doc.kpis:
         ws.write(row, 0, "Indicateurs clés", f.h2)
         row += 1
@@ -154,7 +182,7 @@ def _write_summary(wb: Workbook, ws: Worksheet, doc: ReportDocument, f: _Formats
     if doc.quality and doc.quality.score is not None:
         ws.write(row, 0, "Qualité des données", f.h2)
         row += 1
-        ws.write(row, 0, "Score de qualité (sur 100)", f.cell)
+        ws.write(row, 0, "Fiabilité (sur 100)", f.cell)
         ws.write_number(row, 1, round(doc.quality.score, 1), f.big)
         row += 1
         for s in SEVERITIES:
@@ -166,49 +194,146 @@ def _write_summary(wb: Workbook, ws: Worksheet, doc: ReportDocument, f: _Formats
         ws.merge_range(row, 0, row, 4, " ".join(doc.warnings), f.error)
 
 
-def _native_chart(wb: Workbook, ws: Worksheet, sname: str, s: Section, first_row: int, n_rows: int, colors: list[str]) -> None:
+def _native_chart(wb: Workbook, ws: Worksheet, sname: str, s: Section, colors: list[str], f: _Formats) -> None:
+    """Graphique natif, alimenté par un petit tableau « Données du graphique » posé sous lui."""
     result = s.result or {}
-    cols = result.get("columns") or []
-    dims = [i for i, c in enumerate(cols) if c.get("role") == "dimension"]
-    if not dims or n_rows == 0:
+    t = table_of(result)
+    kind = s.chart or result.get("chart") or "bar"
+    if t is None or kind in {"table", "kpi", "gauge"}:
         return
-    chart_type = s.chart or result.get("chart") or "bar"
-    if result.get("comparison"):
-        measure_idx = [i for i, c in enumerate(cols) if c.get("compare") in ("a", "b")][:2]
-        chart_type = "bar"
-    else:
-        measure_idx = [i for i, c in enumerate(cols) if c.get("role") == "measure"][:4]
-    if not measure_idx or chart_type not in NATIVE_CHARTS or len(dims) > 1:
+    two = len(t["dims"]) >= 2
+    if t["comparison"]:
+        kind = "bar"
+    kind = NEAREST.get(kind, kind)
+    cats: list[Any] = [str(c) for c in t["cats"][:60]]
+    series: list[tuple[str, list[float | None]]] = [(str(n), list(v[:60])) for n, v in t["series"]]
+    left = len(result.get("columns") or []) + 1
+    matrix = two and kind in {"heatmap", "pivot"}
+    if matrix:
+        series = [(g, [t["cells"].get((c, g)) for c in t["cats"][:60]]) for g in t["groups"][:40]]
+    elif two and kind in {"pareto", "waterfall", "histogram", "pie", "donut"}:
+        series = [(t["measures"][0]["label"], [sum(v[i] or 0 for _, v in series) for i in range(len(cats))])]
+    line: int | None = None  # série tracée en courbe sur l'axe de droite
+    hide_first = False
+    gap: int | None = 60
+    base = kind
+    if kind in {"pareto", "pie", "donut"}:
+        pairs = sorted(zip(cats, series[0][1], strict=True), key=lambda x: -(x[1] or 0))
+        if kind != "pareto" and len(pairs) > 7:
+            pairs = [*pairs[:6], ("Autres", sum(v or 0 for _, v in pairs[6:]))]
+        cats, first = [c for c, _ in pairs], [v for _, v in pairs]
+        series = [(series[0][0], first)]
+        if kind == "pareto":
+            total, acc, share = sum(v or 0 for v in first) or 1, 0.0, []
+            for v in first:
+                acc += v or 0
+                share.append(acc / total)
+            series.append(("Part cumulée", share))
+            base, line = "bar", 1
+    elif kind == "combo" and len(series) >= 2 and not two:
+        series, base, line = series[:2], "bar", 1
+    elif kind == "histogram":
+        base, gap = "bar", 5
+    elif kind == "waterfall":
+        acc, low, up, down = 0.0, [], [], []
+        for v in series[0][1]:
+            low.append(min(acc, acc + (v or 0)))
+            up.append(v if (v or 0) >= 0 else None)
+            down.append(-v if v is not None and v < 0 else None)
+            acc += v or 0
+        base = "bar"
+        if min([*low, acc], default=0) >= 0:
+            n = len(cats)
+            cats = [*cats, "Total"]
+            series = [("Base", [*low, None]), ("Hausse", [*up, None]), ("Baisse", [*down, None]), ("Total", [*[None] * n, acc])]
+            base, hide_first, gap = "stacked_bar", True, 40
+    elif kind == "pyramid" and len(series) == 2:
+        series = [(series[0][0], [-(v or 0) for v in series[0][1]]), series[1]]
+        base, gap = "horizontal_stacked_bar", 15
+    if base == "scatter" and (two or len(series) < 2):
+        base = "bar"
+
+    top = 2 if matrix else 21
+    ws.write(top - 1, left, "Tableau croisé" if matrix else "Données du graphique", f.label)
+    ws.write(top, left, str(t["dims"][0].get("label") or ""), f.header)
+    number = f.pct if t["measures"][0].get("type") == "percent" else f.int
+    for k, (name, values) in enumerate(series):
+        ws.write(top, left + 1 + k, name[:255], f.header)
+        for i, v in enumerate(values):
+            if v is not None:
+                ws.write_number(top + 1 + i, left + 1 + k, v, f.pct if name == "Part cumulée" else number)
+    for i, c in enumerate(cats):
+        ws.write_string(top + 1 + i, left, c, f.cell)
+    last = top + len(cats)
+    ws.set_column(left, left, 24)
+    ws.set_column(left + 1, left + max(1, len(series)), 14)
+    if matrix:
+        ws.conditional_format(top + 1, left + 1, last, left + len(series), {"type": "2_color_scale", "min_color": "#FFFFFF", "max_color": colors[0]})
         return
-    kind = NATIVE_CHARTS[chart_type]
-    options: dict[str, Any] = {"type": kind}
-    if chart_type == "stacked_bar":
-        options["subtype"] = "stacked"
+    if base not in NATIVE_CHARTS:
+        return  # boîtes à moustaches, boursier : le tableau suffit
+    kind_x, subtype = NATIVE_CHARTS[base]
+    plain = "0%" if t["measures"][0].get("type") == "percent" else office_format([v for k, (_, vs) in enumerate(series) if k != line for v in vs])
+    negative = any((v or 0) < 0 for _, vs in series for v in vs)
+    options: dict[str, Any] = {"type": kind_x, **({"subtype": subtype} if subtype else {})}
     chart = wb.add_chart(options)
-    last = first_row + min(n_rows, 50)
-    for k, mi in enumerate(measure_idx if kind not in ("pie", "doughnut") else measure_idx[:1]):
-        series: dict[str, Any] = {
-            "name": [sname, first_row - 1, mi],
-            "categories": [sname, first_row, dims[0], last - 1, dims[0]],
-            "values": [sname, first_row, mi, last - 1, mi],
-        }
-        if kind in ("pie", "doughnut"):
-            series["points"] = [{"fill": {"color": colors[i % len(colors)]}} for i in range(last - first_row)]
-            series["data_labels"] = {"percentage": True}
-        elif kind == "line":
-            series["line"] = {"color": colors[k % len(colors)], "width": 2.25}
-            series["marker"] = {"type": "circle", "size": 5, "fill": {"color": "#FFFFFF"}, "border": {"color": colors[k % len(colors)]}}
+    curve = wb.add_chart({"type": "line"}) if line is not None else None
+    circular = kind_x in ("pie", "doughnut")
+
+    def ref(col: int) -> list[Any]:
+        return [sname, top + 1, col, last, col]
+
+    for k, (name, _) in enumerate(series[:1] if circular else series):
+        if kind_x == "scatter":
+            if k != 1:
+                continue
+            chart.add_series({"name": [sname, top, left + 2], "categories": ref(left + 1), "values": ref(left + 2), "marker": {"type": "circle", "size": 8, "fill": {"color": colors[0]}, "border": {"color": "#FFFFFF"}}})
+            continue
+        color = "#94A3B8" if name == "Autres" else colors[k % len(colors)]
+        if hide_first:
+            color = ["#FFFFFF", colors[1], colors[3], colors[0]][k]
+        one: dict[str, Any] = {"name": [sname, top, left + 1 + k], "categories": ref(left), "values": ref(left + 1 + k)}
+        if circular:
+            one["points"] = [{"fill": {"color": "#94A3B8" if c == "Autres" else colors[i % len(colors)]}} for i, c in enumerate(cats)]
+            one["data_labels"] = {"percentage": True, "font": {"color": "#FFFFFF", "bold": True}}
+        elif k == line or kind_x in ("line", "radar"):
+            color = colors[2] if k == line else color
+            one["line"] = {"color": color, "width": 2.25}
+            one["marker"] = {"type": "circle", "size": 5, "fill": {"color": "#FFFFFF"}, "border": {"color": color}}
         else:
-            series["fill"] = {"color": colors[k % len(colors)]}
-            series["border"] = {"none": True}
-        chart.add_series(series)
+            one["fill"] = {"none": True} if hide_first and k == 0 else {"color": color}
+            one["border"] = {"none": True}
+            if kind_x in ("column", "bar") and gap is not None:
+                one["gap"] = gap
+            if len(series) == 1 and len(cats) <= 16 and kind_x != "area":
+                one["data_labels"] = {"value": True, "num_format": plain}
+        if k == line and curve is not None:
+            curve.add_series({**one, "y2_axis": True})
+        else:
+            chart.add_series(one)
+    if curve is not None:
+        chart.combine(curve)
+        curve.set_y2_axis({"num_format": "0%" if kind == "pareto" else office_format(series[1][1]), **({"max": 1, "min": 0} if kind == "pareto" else {}), "major_gridlines": {"visible": False}})
     chart.set_title({"name": s.title[:120], "name_font": {"size": 11, "bold": True}})
-    chart.set_legend({"position": "bottom"} if len(measure_idx) > 1 or kind in ("pie", "doughnut") else {"none": True})
+    if hide_first:
+        chart.set_legend({"none": True})
+    else:
+        chart.set_legend({"position": "bottom"} if (len(series) > 1 and kind_x != "scatter") or circular else {"none": True})
     chart.set_chartarea({"border": {"none": True}})
-    if kind not in ("pie", "doughnut"):
-        chart.set_y_axis({"major_gridlines": {"visible": True, "line": {"color": "#E3E7EF"}}, "line": {"none": True}})
-    chart.set_size({"width": 620, "height": 330})
-    ws.insert_chart(1, len(cols) + 1, chart, {"x_offset": 15, "y_offset": 5})
+    if not circular and kind_x != "radar":
+        grid: dict[str, Any] = {"major_gridlines": {"visible": True, "line": {"color": "#E3E7EF"}}, "line": {"none": True}, "num_format": "0%" if subtype == "percent_stacked" else plain}
+        if kind_x == "bar":
+            chart.set_x_axis({**grid, **({"num_format": "#,##0;#,##0"} if kind == "pyramid" else {}), "visible": len(series) > 1 or len(cats) > 16})
+            chart.set_y_axis({"label_position": "low"} if kind == "pyramid" else {"reverse": True, "interval_unit": 1})
+        elif kind_x == "scatter":
+            chart.set_x_axis({"name": series[0][0][:80], "num_format": office_format(series[0][1])})
+            chart.set_y_axis({**grid, "name": series[1][0][:80], "num_format": office_format(series[1][1])})
+        else:
+            chart.set_y_axis(grid)
+            if negative:
+                chart.set_x_axis({"label_position": "low"})
+    chart.set_size({"width": 640, "height": 340})
+    ws.insert_chart(1, left, chart, {"x_offset": 5, "y_offset": 5})
 
 
 def _write_section(wb: Workbook, ws: Worksheet, sname: str, s: Section, f: _Formats, colors: list[str]) -> None:
@@ -256,7 +381,8 @@ def _write_section(wb: Workbook, ws: Worksheet, sname: str, s: Section, f: _Form
     for line in s.method:
         ws.write(row, 0, line, f.label)
         row += 1
-    _native_chart(wb, ws, sname, s, start + 1, len(data), colors)
+    if data:
+        _native_chart(wb, ws, sname, s, colors, f)
 
 
 def _write_data(ws: Worksheet, df: pd.DataFrame, f: _Formats) -> None:
@@ -350,7 +476,7 @@ def build_workbook(
         buffer,
         {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False},
     )
-    wb.set_properties({"title": doc.title, "company": doc.organization, "comments": "Généré avec YomiReport"})
+    wb.set_properties({"title": doc.title, "company": doc.organization, "comments": "Réalisé avec YomiReport"})
     f = _Formats(wb, doc.brand)
     colors = palette(doc.colors or doc.brand)
     used: set[str] = set()

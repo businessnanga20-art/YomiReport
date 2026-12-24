@@ -108,7 +108,7 @@ export function CommentaryDialog({
               {SOURCE_LABELS[source]}
             </Badge>
           )}
-          <Field id="commentary-summary" label="Résumé exécutif" hint="Laissez vide pour une synthèse automatique.">
+          <Field id="commentary-summary" label="L'essentiel" hint="Laissez vide pour une synthèse automatique.">
             <Textarea
               id="commentary-summary"
               rows={5}
@@ -122,7 +122,7 @@ export function CommentaryDialog({
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="commentary-strengths" label="Points forts" hint="Un point par ligne.">
+            <Field id="commentary-strengths" label="À retenir" hint="Un point par ligne.">
               <Textarea
                 id="commentary-strengths"
                 rows={5}
@@ -134,7 +134,7 @@ export function CommentaryDialog({
                 }}
               />
             </Field>
-            <Field id="commentary-attention" label="Points d'attention" hint="Un point par ligne.">
+            <Field id="commentary-attention" label="À surveiller" hint="Un point par ligne.">
               <Textarea
                 id="commentary-attention"
                 rows={5}

@@ -333,7 +333,8 @@ def decision_prompt(inp: MissionInput, ctx: dict[str, Any]) -> str:
         "Renseigne « plan_json » : un plan JSON conforme au schéma ci-dessous. Utilise EXACTEMENT les noms de colonnes du contexte. "
         "Les valeurs de filtre doivent venir des modalités fréquentes du contexte ou de la question. "
         "Pour comparer deux périodes, utilise « period » (période B) et « comparison » (type « periods » avec la période A, ou « previous_period »). "
-        "Choisis un graphique adapté dans « chart » et un titre court dans « title ».",
+        "Ne renseigne « chart » que si l'utilisateur demande un graphique précis : sinon, laisse-le vide, il est choisi au vu du résultat. "
+        "Écris dans « title » un titre court qui reprend la question (évolution, répartition, classement, lien, distribution…).",
         "- « cleaning » : l'utilisateur demande de préparer, nettoyer ou corriger le fichier. Ne renseigne pas de plan : "
         "les étapes seront demandées ensuite. Opérations disponibles : " + ", ".join(_op_catalog_short()) + ".",
         "- « clarification » : seulement si la demande est réellement ambiguë (indicateur, colonne ou période impossible à déterminer). "

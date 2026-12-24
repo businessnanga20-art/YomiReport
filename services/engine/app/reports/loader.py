@@ -59,7 +59,7 @@ def _current_version(supa: Supa, org: str, dataset_id: str, project_id: str) -> 
     ds = supa.select_one(
         "datasets",
         {
-            "select": "id,name,project_id,current_version_id,status",
+            "select": "id,name,project_id,domain,current_version_id,status",
             "id": f"eq.{dataset_id}",
             "organization_id": f"eq.{org}",
             "project_id": f"eq.{project_id}",
@@ -130,6 +130,7 @@ def load_report(
         dataset = {
             "id": ds["id"],
             "name": ds["name"],
+            "domain": ds.get("domain"),
             "version_number": version.get("version_number"),
             "row_count": version.get("row_count"),
             "column_count": version.get("column_count"),
@@ -164,13 +165,16 @@ def load_report(
 
     # Éléments : tableau de bord choisi, puis éléments ajoutés (assistant, « Ajouter au rapport »).
     items: list[dict[str, Any]] = []
+    story: dict[str, Any] | None = None
     dashboard_id = _uuid(config.get("dashboard_id"))
     if dashboard_id and report["type"] != "audit":
         dash = supa.select_one(
             "dashboards",
-            {"select": "id", "id": f"eq.{dashboard_id}", "organization_id": f"eq.{org}", "project_id": f"eq.{project_id}"},
+            {"select": "id,layout", "id": f"eq.{dashboard_id}", "organization_id": f"eq.{org}", "project_id": f"eq.{project_id}"},
         )
         if dash:
+            layout = dash.get("layout")
+            story = layout.get("story") if isinstance(layout, dict) and isinstance(layout.get("story"), dict) else None
             widgets = supa.select(
                 "dashboard_widgets",
                 {
@@ -263,13 +267,43 @@ def load_report(
         history = supa.select(
             "dataset_versions",
             {
-                "select": "version_number,quality_score,created_at,note",
+                "select": "id,version_number,row_count,quality_score,created_at,note",
                 "dataset_id": f"eq.{dataset_id}",
                 "organization_id": f"eq.{org}",
                 "order": "version_number.asc",
                 "limit": "50",
             },
         )
+
+    # État de départ : premier audit terminé parmi les versions du fichier (« ce qui n'allait pas »).
+    first_state = None
+    for h in history if report["type"] != "audit" else []:
+        if not h.get("id"):
+            continue
+        started = supa.select_one(
+            "audits",
+            {
+                "select": "id,quality_score",
+                "dataset_version_id": f"eq.{h['id']}",
+                "organization_id": f"eq.{org}",
+                "status": "eq.termine",
+                "order": "created_at.desc",
+            },
+        )
+        if started:
+            found_then = supa.select(
+                "anomalies",
+                {
+                    "select": "code,family,severity,column_names,affected_rows,status",
+                    "audit_id": f"eq.{started['id']}",
+                    "organization_id": f"eq.{org}",
+                    "limit": "2000",
+                },
+            )
+            score = started.get("quality_score")
+            first_state = {"score": float(score) if score is not None else None, "row_count": h.get("row_count"), "anomalies": found_then}
+            break
+    project = supa.select_one("projects", {"select": "name,description,domain", "id": f"eq.{project_id}", "organization_id": f"eq.{org}"})
 
     logo = _logo(supa, organization) if branding else None
     inputs = ReportInputs(
@@ -288,6 +322,9 @@ def load_report(
         anomalies=anomalies,
         steps=steps,
         history=history,
+        project=project,
+        first_state=first_state,
+        story=story,
         commentary=config.get("commentary"),
         logo_data_uri=logo_data_uri(logo[0], LOGO_MIME[logo[1]]) if logo else None,
         resolve_path=resolve,

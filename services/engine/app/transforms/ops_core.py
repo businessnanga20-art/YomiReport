@@ -418,6 +418,14 @@ register(
 )
 
 
+def _date_format(fmt: str) -> str:
+    """« %d/%m/%Y » → « JJ/MM/AAAA »."""
+    names = {"%d": "JJ", "%m": "MM", "%Y": "AAAA", "%y": "AA", "%b": "mois", "%B": "mois", "%H": "HH", "%M": "MM", "%S": "SS"}
+    for code, text in names.items():
+        fmt = fmt.replace(code, text)
+    return fmt
+
+
 class ToDateParams(Params):
     column: str
     formats: list[str] = Field(default_factory=list)
@@ -445,7 +453,7 @@ register(
         describe=lambda p: (
             f"Conversion de la colonne {p.column} en date"
             + (
-                f" (format {', '.join(p.formats)})"
+                f" (format {', '.join(_date_format(f) for f in p.formats)})"
                 if p.formats
                 else (" (jour avant le mois)" if p.dayfirst else " (mois avant le jour)")
             )
@@ -635,7 +643,7 @@ register(
         kernel=k.op_replace_sentinel,
         columns=lambda p: [p.column],
         describe=lambda p: (
-            f"Remplacement des codes {format_value(p.values)} par des vides dans {p.column}"
+            f"Mise à vide de {', '.join(f'« {v} »' for v in p.values)} dans {p.column}"
         ),
         to_r=lambda p: (
             f"codes <- {r_value([str(k._scalar_text(v)) for v in p.values])}\n"
@@ -650,13 +658,26 @@ register(
 
 class ImputeParams(Params):
     column: str
-    method: Literal["mean", "median", "mode", "constant", "ffill"]
+    method: Literal[
+        "mean",
+        "median",
+        "mode",
+        "constant",
+        "ffill",
+        "bfill",
+        "interpolate",
+        "group_mean",
+        "group_median",
+    ]
     value: str | float | int | bool | None = None
+    group_column: str | None = None
 
     @model_validator(mode="after")
     def _constant_value(self) -> ImputeParams:
         if self.method == "constant" and self.value is None:
             raise ValueError("la méthode « valeur fixe » demande une valeur (value)")
+        if self.method in ("group_mean", "group_median") and not self.group_column:
+            raise ValueError("cette méthode demande la colonne qui définit les groupes")
         return self
 
 
@@ -666,7 +687,16 @@ _IMPUTE_LABELS = {
     "mode": "la valeur la plus fréquente",
     "constant": "une valeur fixe",
     "ffill": "la valeur précédente",
+    "bfill": "la valeur suivante",
+    "interpolate": "une valeur intermédiaire entre la précédente et la suivante",
+    "group_mean": "la moyenne de leur groupe",
+    "group_median": "la médiane de leur groupe",
 }
+
+
+def _impute_label(p: ImputeParams) -> str:
+    label = _IMPUTE_LABELS[p.method]
+    return f"{label} (« {p.group_column} »)" if p.method.startswith("group_") else label
 
 
 def _impute_post(before: pd.DataFrame, after: pd.DataFrame, p: Any) -> tuple[list[str], str]:
@@ -680,12 +710,15 @@ def _impute_post(before: pd.DataFrame, after: pd.DataFrame, p: Any) -> tuple[lis
     if p.method in ("mean", "median", "mode", "constant") and used is not None:
         shown = f" ({format_value(k._scalar_text(used) if not isinstance(used, float) else used)})"
     warning = (
-        f"Imputation : {filled} {plural(filled, 'valeur manquante', 'valeurs manquantes')} de "
+        f"Attention : {filled} {plural(filled, 'valeur manquante', 'valeurs manquantes')} de "
         f"« {p.column} » {plural(filled, 'a été remplacée', 'ont été remplacées')} par "
-        f"{_IMPUTE_LABELS[p.method]}{shown}. Il s'agit d'une hypothèse : ces valeurs sont "
+        f"{_impute_label(p)}{shown}. Il s'agit d'une hypothèse : ces valeurs sont "
         "estimées, pas observées. Signalez-le dans vos rapports."
     )
     return [warning], ""
+
+
+NUMERIC_IMPUTE = ("mean", "median", "group_mean", "group_median", "interpolate")
 
 
 def _impute_r(p: ImputeParams) -> str:
@@ -702,26 +735,72 @@ def _impute_r(p: ImputeParams) -> str:
         )
     if p.method == "constant":
         return f"{col}[yr_vide({col})] <- {r_value(p.value)}"
-    return f'{col}[yr_vide({col})] <- NA\ndf <- df %>% fill(all_of({r_str(p.column)}), .direction = "down")'
+    if p.method.startswith("group_"):
+        how = "mean" if p.method == "group_mean" else "median"
+        group = r_col(p.group_column or "")
+        return (
+            f"groupes <- ifelse(yr_vide({group}), \"\", yr_texte({group}))\n"
+            f"par_groupe <- ave({col}, groupes, FUN = function(x) {how}(x, na.rm = TRUE))\n"
+            f"generale <- {how}({col}, na.rm = TRUE)\n"
+            f"{col} <- ifelse(is.na({col}), ifelse(is.na(par_groupe), generale, par_groupe), {col})"
+        )
+    if p.method == "interpolate":
+        return (
+            f"rangs <- which(!is.na({col}))\n"
+            f"if (length(rangs) > 1) {col} <- "
+            f"approx(rangs, {col}[rangs], xout = seq_along({col}))$y"
+        )
+    way = "up" if p.method == "bfill" else "down"
+    return (
+        f"{col}[yr_vide({col})] <- NA\n"
+        f'df <- df %>% fill(all_of({r_str(p.column)}), .direction = "{way}")'
+    )
 
 
 register(
     Operation(
         name="impute",
         family="missing",
-        label="Compléter les valeurs manquantes (imputation)",
+        label="Compléter les valeurs manquantes",
         params_model=ImputeParams,
         kernel=k.op_impute,
-        columns=lambda p: [p.column],
+        columns=lambda p: [p.column] + ([p.group_column] if p.group_column else []),
         post=_impute_post,
         describe=lambda p: (
-            f"Imputation des vides de {p.column} par {_IMPUTE_LABELS[p.method]}"
+            f"Vides de {p.column} remplacés par {_impute_label(p)}"
             + (f" ({format_value(p.value)})" if p.method == "constant" else "")
-            + " — hypothèse"
+            + ", à titre d'estimation"
         ),
         to_r=lambda p: (
             "# Attention : l'imputation est une hypothèse (valeurs estimées, pas observées).\n"
+            + (f"{r_col(p.column)} <- yr_nombre({r_col(p.column)})\n" if p.method in NUMERIC_IMPUTE else "")
             + _impute_r(p)
+        ),
+    )
+)
+
+
+class DropMissingRowsParams(Params):
+    columns: list[str] = Field(min_length=1)
+    how: Literal["any", "all"] = "any"
+
+
+register(
+    Operation(
+        name="drop_missing_rows",
+        family="missing",
+        label="Supprimer les lignes incomplètes",
+        params_model=DropMissingRowsParams,
+        kernel=k.op_drop_missing_rows,
+        kind="filter",
+        columns=lambda p: list(p.columns),
+        describe=lambda p: (
+            "Suppression des lignes sans valeur pour "
+            + ("tout ou partie de " if p.how == "any" and len(p.columns) > 1 else "")
+            + quote_columns(p.columns)
+        ),
+        to_r=lambda p: (
+            f"df <- df %>% filter(!if_{p.how}(all_of({r_value(p.columns)}), yr_vide))"
         ),
     )
 )

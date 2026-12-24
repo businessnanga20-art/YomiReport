@@ -6,7 +6,11 @@ from tests.audit_helpers import frame, run_check
 def test_man01_empty_cells():
     found = run_check("MAN-01", frame({"Ville": ["a", None, "c", "d"], "B": ["1", "2", "3", "4"]}))
     assert found[0].row_indices == [1] and found[0].column_names == ["Ville"]
-    assert found[0].suggested_steps[0]["op"] == "impute"
+    assert found[0].suggested_steps[0]["params"]["value"] == "Non renseigné"
+    # Une date manquante ne s'invente pas.
+    days = [f"{d:02d}/01/2026" for d in range(1, 13)]
+    found = run_check("MAN-01", frame({"Date": [*days, None], "B": [str(i) for i in range(13)]}))
+    assert found[0].column_names == ["Date"] and found[0].suggested_steps == []
 
 
 def test_man02_fake_empties():

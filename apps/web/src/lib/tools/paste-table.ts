@@ -1,4 +1,4 @@
-import type { AnalysisResult } from "@/components/analysis/types"
+import type { AnalysisResult, ChartType } from "@/components/analysis/types"
 
 const MAX_ROWS = 200
 const MAX_SERIES = 8
@@ -67,4 +67,40 @@ export function parsePasted(text: string): { ok: true; result: AnalysisResult; n
       plan: {},
     },
   }
+}
+
+const PERIOD_RE = /^(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c)|^(19|20)\d{2}|^[TS][1-4]\b|^sem|\d{1,2}[/-]\d{1,2}/i
+
+/** Première colonne faite de mois, d'années ou de dates. */
+function isTimeline(result: AnalysisResult) {
+  return result.rows.length > 0 && result.rows.every((r) => PERIOD_RE.test(String(r.d)))
+}
+
+/** Une colonne par série → une ligne par couple (libellé, série). */
+export function toLong(result: AnalysisResult): AnalysisResult {
+  const [dim, ...series] = result.columns
+  const rows = result.rows.flatMap((r) => series.map((c) => ({ d0: r[dim.key], d1: c.label, v: r[c.key] })))
+  return {
+    ...result,
+    columns: [
+      { ...dim, key: "d0", bucket: isTimeline(result) ? "month" : null },
+      { key: "d1", label: "Série", role: "dimension", type: "text" },
+      { key: "v", label: "Valeur", role: "measure", type: series[0].type, agg: "sum" },
+    ],
+    rows,
+    row_count: rows.length,
+  }
+}
+
+/** Même logique que le moteur, sur un tableau collé. */
+export function suggestPasted(result: AnalysisResult): ChartType {
+  const [, ...series] = result.columns
+  const n = result.rows.length
+  const values = result.rows.flatMap((r) => series.map((c) => Number(r[c.key] ?? 0)))
+  const positive = values.every((v) => v >= 0)
+  if (isTimeline(result)) return n >= 3 ? "line" : "bar"
+  if (series.length === 1 && positive && n >= 2 && n <= 5) return "donut"
+  if (series.length === 1 && !positive && n <= 12) return "waterfall"
+  if (series.length > 3 && n > 8) return "heatmap"
+  return n > 7 || result.rows.some((r) => String(r.d).length > 18) ? "horizontal_bar" : "bar"
 }

@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { ALL_CHART_TYPES, CHART_CATALOG, isChartType } from "@/components/analysis/chart-catalog"
 import type { ChartType } from "@/components/analysis/types"
 
 /**
@@ -87,26 +88,7 @@ export const RELATIVE_PERIODS = [
 ] as const
 export type RelativePeriod = (typeof RELATIVE_PERIODS)[number]["value"]
 
-export const CHART_OPTIONS: { value: ChartType; label: string }[] = [
-  { value: "kpi", label: "Chiffre clé" },
-  { value: "bar", label: "Barres" },
-  { value: "horizontal_bar", label: "Barres horizontales" },
-  { value: "stacked_bar", label: "Barres empilées" },
-  { value: "line", label: "Courbe" },
-  { value: "area", label: "Aire" },
-  { value: "pie", label: "Secteurs" },
-  { value: "donut", label: "Anneau" },
-  { value: "gauge", label: "Jauge" },
-  { value: "boxplot", label: "Boîte à moustaches" },
-  { value: "scatter", label: "Nuage de points" },
-  { value: "combo", label: "Barres et courbe" },
-  { value: "radar", label: "Radar" },
-  { value: "funnel", label: "Entonnoir" },
-  { value: "treemap", label: "Carte proportionnelle" },
-  { value: "heatmap", label: "Carte de chaleur" },
-  { value: "waterfall", label: "Cascade" },
-  { value: "table", label: "Tableau" },
-]
+export const CHART_OPTIONS = CHART_CATALOG
 
 const condition = z.object({
   column: z.string().min(1, "Choisissez une colonne.").max(200),
@@ -129,15 +111,17 @@ export const specSchema = z.object({
   group_by: z.string().max(200).optional().nullable(),
   /** Second détail (séries d'un graphique, colonnes d'une carte de chaleur). */
   group_by2: z.string().max(200).optional().nullable(),
-  /** Seconde mesure : somme ou moyenne d'une autre colonne (barres et courbe, nuage de points). */
+  /** Autres mesures : somme ou moyenne d'autres colonnes (barres et courbe, nuage de points, bulles, boursier). */
   column2: z.string().max(200).optional().nullable(),
+  column3: z.string().max(200).optional().nullable(),
+  column4: z.string().max(200).optional().nullable(),
   group_bucket: z.enum(["day", "week", "month", "quarter", "semester", "year"]).optional().nullable(),
   period_column: z.string().max(200).optional().nullable(),
   period_relative: z
     .enum(["this_month", "this_quarter", "this_semester", "this_year", "last_30_days", "last_90_days", "last_12_months", "last_month", "last_quarter", "last_year"])
     .optional()
     .nullable(),
-  chart: z.enum(["kpi", "bar", "horizontal_bar", "stacked_bar", "line", "area", "pie", "donut", "gauge", "boxplot", "scatter", "combo", "radar", "funnel", "treemap", "heatmap", "waterfall", "table"]).optional().nullable(),
+  chart: z.enum(ALL_CHART_TYPES as [ChartType, ...ChartType[]]).optional().nullable(),
 })
 export type IndicatorSpec = z.infer<typeof specSchema>
 export type Condition = z.infer<typeof condition>
@@ -189,20 +173,40 @@ export function specError(spec: IndicatorSpec, columns: ColumnMeta[]): string | 
   if (spec.filter && spec.filter.column && !condOk(spec.filter)) return "Complétez le filtre (colonne, opérateur et valeur)."
   if (spec.group_by && !has(spec.group_by)) return "La colonne de désagrégation n'existe pas dans ce jeu de données."
   if (spec.group_by2 && (!has(spec.group_by2) || spec.group_by2 === spec.group_by)) return "Choisissez une autre colonne pour le second détail."
-  if (spec.column2 && !has(spec.column2)) return "La seconde colonne n'existe pas dans ce jeu de données."
-  const chart = spec.chart
-  if (chart && chart !== "kpi" && chart !== "gauge" && chart !== "table" && !spec.group_by) return "Ce graphique demande une désagrégation : choisissez la catégorie ou la période à détailler."
-  if (chart === "heatmap" && !spec.group_by2) return "La carte de chaleur demande un second détail (les colonnes de la grille)."
-  if (chart === "boxplot" && !["sum", "mean"].includes(spec.measure)) return "La boîte à moustaches demande une somme ou une moyenne sur une colonne numérique."
-  if ((chart === "scatter" || chart === "combo") && (!["sum", "mean"].includes(spec.measure) || !spec.column2)) return "Ce graphique compare deux colonnes numériques : choisissez une somme ou une moyenne, puis la seconde colonne."
+  const chart = spec.chart === "auto" ? null : spec.chart
+  const numericMeasure = spec.measure === "sum" || spec.measure === "mean"
+  if (chart === "histogram") return numericMeasure && spec.column ? null : "L'histogramme montre comment se répartit une colonne : choisissez une somme ou une moyenne sur une colonne numérique."
+  if (chart && !["kpi", "gauge", "table"].includes(chart) && !spec.group_by) return "Ce graphique demande une désagrégation : choisissez la catégorie ou la période à détailler."
+  if (chart && NEEDS_TWO_GROUPS.has(chart) && !spec.group_by2) return "Ce graphique croise deux détails : choisissez le second détail."
+  if (chart === "bump" && !columns.some((c) => c.name === spec.group_by && isDateColumn(c))) return "L'évolution du classement se lit dans le temps : choisissez une date comme premier détail."
+  if (chart === "boxplot" && !numericMeasure) return "La boîte à moustaches demande une somme ou une moyenne sur une colonne numérique."
+  const extra = extraColumns(chart)
+  if (extra && !numericMeasure) return "Ce graphique compare plusieurs colonnes numériques : choisissez d'abord une somme ou une moyenne."
+  if (extra && [spec.column2, spec.column3, spec.column4].slice(0, extra).some((c) => !has(c))) return `Ce graphique demande ${extra + 1} colonnes numériques : complétez les colonnes suivantes.`
   if (spec.period_relative && !has(spec.period_column)) return "Choisissez la colonne de dates de la période."
   return null
+}
+
+const NEEDS_TWO_GROUPS = new Set<ChartType>(["stacked_bar", "horizontal_stacked_bar", "percent_bar", "horizontal_percent_bar", "stacked_area", "percent_area", "heatmap", "pivot", "sunburst", "bump", "pyramid"])
+
+/** Nombre de colonnes numériques à ajouter à la première. */
+export function extraColumns(chart?: ChartType | null) {
+  return chart === "scatter" || chart === "combo" ? 1 : chart === "bubble" ? 2 : chart === "stock" ? 3 : 0
+}
+export function needsTwoGroups(chart?: ChartType | null) {
+  return Boolean(chart && NEEDS_TWO_GROUPS.has(chart))
 }
 
 const BOX_AGGS = [["min", "Minimum"], ["q1", "Premier quartile"], ["median", "Médiane"], ["q3", "Troisième quartile"], ["max", "Maximum"]] as const
 
 /** Construit le plan d'analyse du moteur à partir de la spécification guidée. */
 export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta[]): Record<string, unknown> {
+  if (spec.chart === "histogram" && spec.column) {
+    const plan: Record<string, unknown> = { title: name.trim() || "Distribution", measures: [{ id: "valeur", agg: "count", label: "Nombre de lignes" }], dimensions: [{ column: spec.column, auto_bins: true }], filters: [{ column: spec.column, op: "not_empty" }], chart: "histogram" }
+    if (spec.filter && spec.filter.column) (plan.filters as unknown[]).push(toFilter(spec.filter, columns))
+    if (spec.period_column && spec.period_relative) plan.period = { column: spec.period_column, relative: spec.period_relative, anchor: "data" }
+    return plan
+  }
   const measures: Record<string, unknown>[] = []
   const label = name.trim() || "Indicateur"
   const partMeasure = (id: string, p: NonNullable<IndicatorSpec["numerator"]>) => {
@@ -230,9 +234,10 @@ export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta
     default:
       measures.push({ id: "valeur", agg: spec.measure, column: spec.column, label })
   }
-  if (spec.column2 && (spec.chart === "scatter" || spec.chart === "combo")) {
+  const extra = [spec.column2, spec.column3, spec.column4].slice(0, extraColumns(spec.chart)).filter(Boolean)
+  if (extra.length) {
     measures[0].label = spec.column
-    measures.push({ id: "valeur2", agg: spec.measure, column: spec.column2, label: spec.column2 })
+    extra.forEach((column, i) => measures.push({ id: `valeur${i + 2}`, agg: spec.measure, column, label: column }))
   }
   const plan: Record<string, unknown> = { title: label, measures }
   if (spec.filter && spec.filter.column) plan.filters = [toFilter(spec.filter, columns)]
@@ -249,17 +254,24 @@ export function buildPlan(spec: IndicatorSpec, name: string, columns: ColumnMeta
     }
   }
   if (spec.period_column && spec.period_relative) plan.period = { column: spec.period_column, relative: spec.period_relative, anchor: "data" }
-  plan.chart = spec.chart ?? defaultChart(plan)
+  const chart = spec.chart && spec.chart !== "auto" ? spec.chart : defaultChart(plan)
+  // Sans choix explicite, le moteur décide du graphique au vu du résultat.
+  if (chart !== "auto") plan.chart = chart
   return plan
 }
 
-/** Graphique par défaut d'un plan : chiffre clé sans regroupement, courbe sur le temps, sinon barres. */
+/** Sans choix explicite : chiffre clé sans regroupement, sinon choix automatique du moteur. */
 export function defaultChart(plan: Record<string, unknown>): ChartType {
-  const dims = Array.isArray(plan.dimensions) ? (plan.dimensions as { bucket?: string | null }[]) : []
+  const dims = Array.isArray(plan.dimensions) ? plan.dimensions : []
   if (dims.length === 0 || plan.count_groups) return "kpi"
-  if (dims.length > 1) return "stacked_bar"
-  if (dims.some((d) => d.bucket)) return "line"
-  return "bar"
+  return "auto"
+}
+
+const PLAIN_CHARTS = new Set<unknown>(["bar", "horizontal_bar", "stacked_bar", "map", "table"])
+
+/** Graphique d'un tableau de bord généré : les choix neutres (barres…) sont laissés au moteur. */
+export function smartChart(plan: Record<string, unknown>): ChartType {
+  return !isScalarPlan(plan) && PLAIN_CHARTS.has(plan.chart) ? "auto" : chartForPlan(plan)
 }
 
 /** Indicateur scalaire (une seule valeur) : sans regroupement. */
@@ -270,6 +282,6 @@ export function isScalarPlan(plan: Record<string, unknown>) {
 
 export function chartForPlan(plan: Record<string, unknown>): ChartType {
   const c = plan.chart as ChartType | undefined
-  if (c && CHART_OPTIONS.some((o) => o.value === c)) return c
+  if (isChartType(c)) return c
   return defaultChart(plan)
 }

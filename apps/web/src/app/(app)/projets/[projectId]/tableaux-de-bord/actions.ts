@@ -5,7 +5,7 @@ import { z } from "zod"
 
 import type { ChartType, WidgetConfig } from "@/components/analysis/types"
 import { type FilterState, type WidgetOutcome, type WidgetRecord, packPositions } from "@/components/dashboards/types"
-import { buildPlan, chartForPlan, specError, specSchema } from "@/components/indicators/plan-builder"
+import { buildPlan, chartForPlan, smartChart, specError, specSchema } from "@/components/indicators/plan-builder"
 import { type ActionResult, fail, translateError } from "@/lib/action-result"
 import {
   CHART_TYPES,
@@ -28,6 +28,7 @@ import {
   loadSources,
   toIndicatorRecord,
 } from "@/lib/indicators"
+import { draftStory } from "@/lib/dashboard-story-server"
 import type { Json } from "@/lib/supabase/database.types"
 
 const uuid = z.string().regex(UUID_RE, "Identifiant invalide.")
@@ -39,7 +40,7 @@ function refresh(projectId: string, dashboardId?: string) {
 }
 
 function widgetFromIndicator(ind: IndicatorRecord, chart?: ChartType | null): { type: ChartType; config: WidgetConfig } {
-  const type = chart ?? chartForPlan(ind.definition.plan)
+  const type = chart ?? smartChart(ind.definition.plan)
   return {
     type,
     config: {
@@ -99,9 +100,11 @@ export async function createDashboardAction(projectId: string, input: CreateDash
       widgets.push(...ordered)
     }
 
+    // La présentation est un plus : son échec n'empêche pas la création du tableau de bord.
+    const story = v.mode === "auto" && v.dataset_id ? await draftStory(ctx.org, projectId, v.dataset_id).catch(() => null) : null
     const { data: dashboard, error } = await ctx.supabase
       .from("dashboards")
-      .insert({ organization_id: ctx.org.id, project_id: projectId, name: v.name, filters: settings as unknown as J, layout: [] as unknown as J })
+      .insert({ organization_id: ctx.org.id, project_id: projectId, name: v.name, filters: settings as unknown as J, layout: (story ? { story } : []) as unknown as J })
       .select("id")
       .single()
     if (error) return fail(translateError(error.message))

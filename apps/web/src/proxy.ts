@@ -16,6 +16,7 @@ const PUBLIC_PREFIXES = [
   "/accord-traitement-donnees",
   "/partage",
   "/integration",
+  "/maps",
   "/maintenance",
   // Appels serveur à serveur : protégés par secret (tâches planifiées) ou signature (webhooks).
   "/api/cron",

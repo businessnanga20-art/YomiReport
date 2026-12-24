@@ -78,6 +78,25 @@ def _require_numeric(df, column):
         )
 
 
+def _with_numbers(df, column):
+    """Colonne de nombres stockée en texte (cas courant à l'import) : convertie à la volée.
+
+    Aucune valeur n'est perdue : si une seule cellule n'est pas un nombre simple, rien ne change
+    et le message « convertissez-la d'abord » s'affiche.
+    """
+    series = df[column]
+    if not _is_textual(series):
+        return df
+    texts = [None if _is_blank(v) else v for v in _values(series)]
+    parsed = [None if v is None else _parse_number(v, ",", " ", False) for v in texts]
+    known = sum(v is not None for v in texts)
+    if not known or known != sum(n is not None for n in parsed):
+        return df
+    out = df.copy()
+    out[column] = _number_series(parsed, series.index)
+    return out
+
+
 def _require_datetime(df, column):
     if not pd.api.types.is_datetime64_any_dtype(df[column]):
         raise ValueError(
@@ -737,7 +756,13 @@ def _parse_date(value, formats, dayfirst):
         normalized = _normalize_french_date(text)
         if normalized != text:
             candidates.append(normalized)
-    for fmt in formats or _default_date_formats(dayfirst):
+    # Mois en toutes lettres : le texte est passé en chiffres (« 6 janv. » -> « 6 01 »),
+    # le format doit l'être aussi.
+    known = [
+        re.sub(r"%[bB]", "%m", f) if re.search(r"%[bB]", f) else f
+        for f in formats or _default_date_formats(dayfirst)
+    ]
+    for fmt in known:
         expected = _format_shape(fmt)
         for candidate in candidates:
             if expected is not None and _text_shape(candidate) != expected:
@@ -933,10 +958,42 @@ def op_replace_sentinel(df, column, values):
     return out
 
 
-def op_impute(df, column, method, value=None):
-    _require_columns(df, [column])
+def op_impute(df, column, method, value=None, group_column=None):
+    _require_columns(df, [column] + ([group_column] if group_column else []))
+    if method in ("mean", "median", "group_mean", "group_median", "interpolate"):
+        df = _with_numbers(df, column)
     out = df.copy()
     series = df[column]
+    if method in ("group_mean", "group_median"):
+        # Chaque vide prend la valeur de son groupe ; à défaut, celle de toute la colonne.
+        _require_numeric(df, column)
+        if not group_column:
+            raise ValueError("Indiquez la colonne qui définit les groupes.")
+        if series.notna().sum() == 0:
+            raise ValueError(
+                f"La colonne « {column} » ne contient aucune valeur : imputation impossible."
+            )
+        how = "mean" if method == "group_mean" else "median"
+        numbers = series.astype("Float64").astype("float64")
+        keys = pd.Series(
+            ["" if _is_blank(v) else _scalar_text(v) for v in _values(df[group_column])],
+            index=series.index,
+        )
+        by_group = numbers.groupby(keys).transform(how)
+        overall = numbers.mean() if how == "mean" else numbers.median()
+        out[column] = _finalize(numbers.fillna(by_group).fillna(overall).astype("Float64"))
+        return out
+    if method == "interpolate":
+        _require_numeric(df, column)
+        numbers = series.astype("Float64").astype("float64").reset_index(drop=True)
+        filled = numbers.interpolate(method="linear", limit_area="inside")
+        filled.index = series.index
+        out[column] = _finalize(filled.astype("Float64"))
+        return out
+    if method == "bfill":
+        reverse = op_impute(df.iloc[::-1], column, "ffill")
+        out[column] = reverse[column].iloc[::-1]
+        return out
     if method in ("mean", "median"):
         _require_numeric(df, column)
         if series.notna().sum() == 0:
@@ -999,6 +1056,15 @@ def op_impute(df, column, method, value=None):
     else:
         out[column] = _finalize(series.fillna(fill))
     return out
+
+
+def op_drop_missing_rows(df, columns, how="any"):
+    _require_columns(df, columns)
+    blank = pd.DataFrame(
+        {i: [_is_blank(v) for v in _values(df[c])] for i, c in enumerate(columns)}, index=df.index
+    )
+    drop = blank.any(axis=1) if how == "any" else blank.all(axis=1)
+    return df[~drop.to_numpy(dtype=bool)].copy()
 
 
 def op_flag_missing(df, column, flag_column=None):
@@ -1278,6 +1344,7 @@ def op_set_null_if(df, column, condition):
 
 def op_cap_values(df, column, min=None, max=None):
     _require_columns(df, [column])
+    df = _with_numbers(df, column)
     _require_numeric(df, column)
     series = df[column]
     bounds = [b for b in (min, max) if b is not None]
@@ -1310,6 +1377,7 @@ def _operand(df, operand):
     """Colonne numérique (Float64) ou constante, et indicateur « entier »."""
     if isinstance(operand, str):
         _require_columns(df, [operand])
+        df = _with_numbers(df, operand)
         _require_numeric(df, operand)
         series = df[operand]
         return series.astype("Float64"), pd.api.types.is_integer_dtype(series)

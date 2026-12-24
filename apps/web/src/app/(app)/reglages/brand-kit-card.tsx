@@ -59,7 +59,7 @@ export function BrandKitCard({ palette, footer, allowed }: { palette: string[]; 
             </div>
             {!colors.length && <p className="text-sm text-muted-foreground">Sans couleur choisie, les graphiques gardent celles de YomiReport.</p>}
           </fieldset>
-          <Field id="brand-footer" label="Pied de page des rapports" hint="Ex. « Document interne — Direction financière ». Vide : « Généré avec YomiReport ».">
+          <Field id="brand-footer" label="Pied de page des rapports" hint="Ex. « Document interne — Direction financière ». Vide : « Réalisé avec YomiReport ».">
             <Input id="brand-footer" className="h-9" maxLength={200} disabled={!allowed} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
         </CardContent>

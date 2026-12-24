@@ -46,6 +46,7 @@ export type ProposalItem = {
   unit: string | null
   scalar: boolean
   already: boolean
+  featured: number | null
 }
 
 export async function proposeIndicatorsAction(projectId: string, datasetId: string): Promise<ActionResult<ProposalItem[]>> {
@@ -77,6 +78,7 @@ export async function proposeIndicatorsAction(projectId: string, datasetId: stri
         unit: p.unit,
         scalar: isScalarPlan(p.plan),
         already: saved.has(p.key),
+        featured: p.featured ?? null,
       })),
     }
   } catch (e) {
